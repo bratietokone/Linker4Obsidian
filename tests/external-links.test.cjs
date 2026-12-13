@@ -117,6 +117,177 @@ const t = (key, params={}) => key + (params.path || '');
       '[[external:/tmp/visible.pdf|' + link.label + ']]');
   }
 
+  // Run the same block-shape regressions against the real external collector.
+  const protectedFixtures = [
+    {
+      "source": "    [[external:/tmp/x.pdf|Visible]]\n[[external:/tmp/x.pdf|Visible]]",
+      "lines": [
+        1
+      ]
+    },
+    {
+      "source": "\t[[external:/tmp/x.pdf|Visible]]\n[[external:/tmp/x.pdf|Visible]]",
+      "lines": [
+        1
+      ]
+    },
+    {
+      "source": "- item\n    [[external:/tmp/x.pdf|Visible]]\n\n[[external:/tmp/x.pdf|Visible]]",
+      "lines": [
+        3
+      ]
+    },
+    {
+      "source": "> ```md\n> [[external:/tmp/x.pdf|Visible]]\n> ```\n[[external:/tmp/x.pdf|Visible]]",
+      "lines": [
+        3
+      ]
+    },
+    {
+      "source": "> > ~~~\n> > [[external:/tmp/x.pdf|Visible]]\n> > ~~~\n> [[external:/tmp/x.pdf|Visible]]",
+      "lines": [
+        3
+      ]
+    },
+    {
+      "source": "> ```\n> [[external:/tmp/x.pdf|Visible]]\n[[external:/tmp/x.pdf|Visible]]",
+      "lines": [
+        2
+      ]
+    },
+    {
+      "source": "- ```md\n  [[external:/tmp/x.pdf|Visible]]\n  ```\n[[external:/tmp/x.pdf|Visible]]",
+      "lines": [
+        3
+      ]
+    },
+    {
+      "source": "1. ```\n   [[external:/tmp/x.pdf|Visible]]\n   ```\n[[external:/tmp/x.pdf|Visible]]",
+      "lines": [
+        3
+      ]
+    },
+    {
+      "source": "> - ```\n>   [[external:/tmp/x.pdf|Visible]]\n>   ```\n[[external:/tmp/x.pdf|Visible]]",
+      "lines": [
+        3
+      ]
+    },
+    {
+      "source": "- ```\n  [[external:/tmp/x.pdf|Visible]]\n- [[external:/tmp/x.pdf|Visible]]",
+      "lines": [
+        2
+      ]
+    },
+    {
+      "source": "```\n[[external:/tmp/x.pdf|Visible]]\n````\n[[external:/tmp/x.pdf|Visible]]",
+      "lines": [
+        3
+      ]
+    },
+    {
+      "source": "````\n```\n[[external:/tmp/x.pdf|Visible]]\n````\n[[external:/tmp/x.pdf|Visible]]",
+      "lines": [
+        4
+      ]
+    },
+    {
+      "source": "prefix `code\n[[external:/tmp/x.pdf|Visible]]\nend` [[external:/tmp/x.pdf|Visible]]",
+      "lines": [
+        2
+      ]
+    },
+    {
+      "source": "prefix ``code\n` [[external:/tmp/x.pdf|Visible]]\nend`` [[external:/tmp/x.pdf|Visible]]",
+      "lines": [
+        2
+      ]
+    },
+    {
+      "source": "prefix `unclosed\n[[external:/tmp/x.pdf|Visible]]\n\n[[external:/tmp/x.pdf|Visible]]",
+      "lines": [
+        3
+      ]
+    },
+    {
+      "source": "prefix `unclosed\n- [[external:/tmp/x.pdf|Visible]]",
+      "lines": [
+        1
+      ]
+    },
+    {
+      "source": "﻿---\nvalue: [[external:/tmp/x.pdf|Visible]]\n---\n[[external:/tmp/x.pdf|Visible]]",
+      "lines": [
+        3
+      ]
+    },
+    {
+      "source": "---\n  ---\n[[external:/tmp/x.pdf|Visible]]\n...\n[[external:/tmp/x.pdf|Visible]]",
+      "lines": [
+        4
+      ]
+    },
+    {
+      "source": "+++\n---\n[[external:/tmp/x.pdf|Visible]]\n+++\n[[external:/tmp/x.pdf|Visible]]",
+      "lines": [
+        4
+      ]
+    },
+    {
+      "source": "---\n+++\n[[external:/tmp/x.pdf|Visible]]\n---\n[[external:/tmp/x.pdf|Visible]]",
+      "lines": [
+        4
+      ]
+    },
+    {
+      "source": "    ---\n[[external:/tmp/x.pdf|Visible]]",
+      "lines": [
+        1
+      ]
+    },
+    {
+      "source": "%%\n> ```\n[[external:/tmp/x.pdf|Visible]]\n%%\n[[external:/tmp/x.pdf|Visible]]",
+      "lines": [
+        4
+      ]
+    },
+    {
+      "source": "`<!--` [[external:/tmp/x.pdf|Visible]]\n[[external:/tmp/x.pdf|Visible]]",
+      "lines": [
+        0,
+        1
+      ]
+    },
+    {
+      "source": "```md\r\n[[external:/tmp/x.pdf|Visible]]\r\n```\r\n[[external:/tmp/x.pdf|Visible]]",
+      "lines": [
+        3
+      ]
+    },
+    {
+      "source": "- [[external:/tmp/x.pdf|Visible]]\n> [[external:/tmp/x.pdf|Visible]]",
+      "lines": [
+        0,
+        1
+      ]
+    },
+    {
+      "source": "prefix `code\nhttps://youtu.be/dQw4w9WgXcQ\nend`\n[[external:/tmp/x.pdf|Visible]]",
+      "lines": [
+        3
+      ]
+    }
+  ];
+  for (const fixture of protectedFixtures) {
+    const links = __test.collectRenderableExternalLinks(fixture.source);
+    assert.deepEqual(links.map(link => fixture.source.slice(0, link.from).split('\n').length - 1), fixture.lines, fixture.source);
+    for (const link of links) {
+      assert.equal(fixture.source.slice(link.from, link.to), '[[external:/tmp/x.pdf|Visible]]');
+    }
+  }
+  assert.deepEqual(__test.collectRenderableExternalLinks('\\[[external:/tmp/x.pdf|Escaped]]'), []);
+  assert.deepEqual(__test.collectRenderableExternalLinks('[[external:/tmp/x.pdf|A `literal` label]]'), []);
+
   // A state-level decoration provider must rebuild in BOTH directions,
   // even without doc/selection changes. The view's actual DOM is tested in E2E.
   const config = {externalEnabled:true, externalFormat:'wiki', externalOpenMode:'open'};

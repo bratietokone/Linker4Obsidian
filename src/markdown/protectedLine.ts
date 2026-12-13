@@ -1,6 +1,6 @@
 /** Shared single-line masking for HTML and Obsidian comments and inline code.
- * Offsets are preserved (UTF-16 code units). Block/fence handling remains with
- * the caller; this is not a complete Markdown parser.
+ * Offsets are preserved (UTF-16 code units); inline tick state can carry
+ * within a paragraph. This is not a complete Markdown parser.
  */
 export type MarkdownComment = 'html' | 'obsidian';
 
@@ -8,12 +8,13 @@ interface MaskedLine {
   masked: string;
   comment: MarkdownComment | null;
   hasComment: boolean;
+  inlineTicks: number;
 }
 
-export function scanMarkdownLine(line: string, previousComment: MarkdownComment | null): MaskedLine {
+export function scanMarkdownLine(line: string, previousComment: MarkdownComment | null, previousTicks = 0): MaskedLine {
   let comment = previousComment;
   let hasComment = comment !== null;
-  let inlineTicks = 0;
+  let inlineTicks = previousTicks;
   let masked = '';
   for (let i = 0; i < line.length;) {
     if (comment) {
@@ -54,5 +55,5 @@ export function scanMarkdownLine(line: string, previousComment: MarkdownComment 
     masked += inlineTicks ? ' ' : line[i];
     i++;
   }
-  return { masked, comment, hasComment };
+  return { masked, comment, hasComment, inlineTicks };
 }

@@ -7,7 +7,8 @@ import { createExternalLink, resolveExternalTarget, isExecutablePath, readExtern
   getExternalEditorExtension, handleExternalAnchorClick, ExternalInsertModal, openExternalTarget, collectRenderableExternalLinks,
   type ExternalFormat, type ExternalOpenMode } from './externalLinks';
 import { pickLocalPath } from './externalPlatform';
-import { scanMarkdownLine, type MarkdownComment } from './markdown/protectedLine';
+import { scanMarkdownLine } from './markdown/protectedLine';
+import { scanMarkdownDocument } from './markdown/protectedDocument';
 import { TRANSLATIONS, localeFromLanguage, type TranslationKey, type UiLocale, type LanguagePreference } from './locales';
 
 type Behavior = 'link' | 'embed';
@@ -103,18 +104,7 @@ function youtubeEmbed(text: string): string | null {
 }
 
 function inInlineCode(line: string, position: number): boolean {
-  let activeTicks = 0;
-  for (let i = 0; i < position;) {
-    if (line[i] === '\\') { i += 2; continue; }
-    if (line[i] !== '`') { i++; continue; }
-    let end = i;
-    while (end < line.length && line[end] === '`') end++;
-    const ticks = end - i;
-    if (!activeTicks) activeTicks = ticks;
-    else if (activeTicks === ticks) activeTicks = 0;
-    i = end;
-  }
-  return activeTicks !== 0;
+  return scanMarkdownLine(line.slice(0, position), null).inlineTicks !== 0;
 }
 
 interface TransformResult { text: string; changes: number; }
@@ -130,54 +120,12 @@ function transformText(
 ): TransformResult {
   let changes = 0;
   let result = '';
-  let pos = 0;
-  let inFrontmatter = false;
-  let inFence: { marker: string; width: number } | null = null;
-  let comment: MarkdownComment | null = null;
-  let index = 0;
-  // Preserve original line endings (CRLF included).
-  const lines = text.match(/[^\n]*\n|[^\n]+$/g) || [];
-  for (const wholeLine of lines) {
-    const ending = wholeLine.endsWith('\n') ? '\n' : '';
-    const raw = ending ? wholeLine.slice(0, -1) : wholeLine;
-    const line = raw.endsWith('\r') ? raw.slice(0, -1) : raw;
-    const trailing = raw.endsWith('\r') ? '\r' + ending : ending;
-    const trimmed = line.trim();
-    let skip = false;
-    if (index === 0 && (trimmed === '---' || trimmed === '+++')) {
-      inFrontmatter = true;
-      skip = true;
-    } else if (inFrontmatter) {
-      skip = true;
-      if (trimmed === '---' || trimmed === '+++' || trimmed === '...') inFrontmatter = false;
-    } else if (!comment) {
-      const fence = /^ {0,3}(`{3,}|~{3,})/.exec(line);
-      if (inFence) {
-        skip = true;
-        if (fence && fence[1][0] === inFence.marker && fence[1].length >= inFence.width &&
-          new RegExp(`^ {0,3}${inFence.marker === '`' ? '`' : '~'}{${inFence.width},}\\s*$`).test(line)) {
-          inFence = null;
-        }
-      } else if (fence) {
-        skip = true;
-        inFence = { marker: fence[1][0], width: fence[1].length };
-      }
-    }
-
-    // Be conservative for transformations: preserve entire comment-bearing
-    // lines, including native Obsidian %% comments. The shared scanner keeps
-    // comment state across lines and ignores markers inside inline code.
-    if (!skip) {
-      const scanned = scanMarkdownLine(line, comment);
-      comment = scanned.comment;
-      skip = scanned.hasComment;
-    }
-    if (skip) {
-      result += wholeLine;
-      pos += wholeLine.length;
-      index++;
+  for (const { source, line, from: pos, masked, block, hasComment } of scanMarkdownDocument(text)) {
+    if (block || hasComment) {
+      result += source;
       continue;
     }
+    const trailing = source.slice(line.length);
 
     let next = line;
     if (only !== 'youtube' && settings.automaticWiki) {
@@ -186,7 +134,7 @@ function transformText(
       for (const match of line.matchAll(wiki)) {
         const start = match.index;
         const end = start + match[0].length;
-        if ((start > 0 && line[start - 1] === '\\') || inInlineCode(line, start) ||
+        if ((start > 0 && line[start - 1] === '\\') || masked.slice(start, end) !== match[0] ||
           !intersects({ from: pos + start, to: pos + end }, touched)) continue;
         // external: is a separate link namespace, never an attachment.
         if (match[2].startsWith('external:')) continue;
@@ -202,7 +150,7 @@ function transformText(
       }
     }
 
-    if (only !== 'wiki' && settings.automaticYouTube && !next.includes('`')) {
+    if (only !== 'wiki' && settings.automaticYouTube && masked === line && !next.includes('`')) {
       // Only a standalone URL/Markdown link becomes a media block. A URL in a
       // paragraph remains a normal hyperlink to avoid breaking prose.
       const standalone = /^(\s*)(<?https?:\/\/[^\s<>]+>?|\[[^\]\r\n]*\]\((https?:\/\/[^\s)]+)\))(\s*)$/.exec(next);
@@ -217,8 +165,6 @@ function transformText(
       }
     }
     result += next + trailing;
-    pos += wholeLine.length;
-    index++;
   }
   return { text: result, changes };
 }

@@ -49,3 +49,17 @@ text transformations, while allowing visible prose links in editor decorations.
 Add regressions for both consumers. Remove the unused ViewUpdate import
 (A12). This does not resolve multiline inline-code, nested fences, indented
 code, all Markdown edge cases, or the remaining audit findings.
+
+## Second Markdown implementation scope
+
+A02: shared document-level block protection now covers indented code
+(conservatively also deeply indented list continuation lines), common quoted
+and list-prefixed fences, matching frontmatter delimiters including a BOM,
+and inline backtick spans across paragraph lines. Both consumers share
+offset-preserving masks. New tests cover protected and following visible
+links; widget matching rejects escaped links and spans crossing masks.
+An unmatched inline delimiter is conservatively protected through its
+paragraph, with reset at blank lines/container changes. This is not a full
+CommonMark/Obsidian parser: complex list indentation, lazy continuations,
+HTML blocks, other extensions and exact renderer semantics remain review
+items. Runtime desktop regressions remain pending. A02 is not closed.

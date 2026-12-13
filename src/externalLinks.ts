@@ -1,6 +1,6 @@
 import { App, Editor, Modal, Notice, Setting } from 'obsidian';
 import { pickLocalPath, openLocalPath, revealLocalPath } from './externalPlatform';
-import { scanMarkdownLine, type MarkdownComment } from './markdown/protectedLine';
+import { scanMarkdownDocument } from './markdown/protectedDocument';
 import { Decoration, DecorationSet, EditorView, ViewPlugin, WidgetType } from '@codemirror/view';
 import { EditorState, StateEffect, StateField, type Range } from '@codemirror/state';
 import * as fs from 'node:fs';
@@ -194,42 +194,16 @@ function collectLinks(text: string, offset: number): ExternalMatch[] {
 /** Identify external links only in rendered prose, not code or comments. */
 export function collectRenderableExternalLinks(text: string): ExternalMatch[] {
   const result: ExternalMatch[] = [];
-  const lines = text.match(/[^\n]*\n|[^\n]+$/g) || [];
-  let offset = 0;
-  let frontmatter = false;
-  let fence: { char: string; width: number } | null = null;
-  let comment: MarkdownComment | null = null;
-  for (let n = 0; n < lines.length; n++) {
-    const sourceLine = lines[n];
-    if (sourceLine === undefined) continue;
-    const line = sourceLine.replace(/\r?\n$/, '');
-    const trimmed = line.trim();
-    if (n === 0 && (trimmed === '---' || trimmed === '+++')) {
-      frontmatter = true;
-      offset += sourceLine.length;
-      continue;
+  for (const { line, from, masked, block } of scanMarkdownDocument(text)) {
+    if (block) continue;
+    // Match original text, then reject anything crossing a masked region.
+    // Matching masked text alone could synthesize a link across code/comments.
+    for (const link of collectLinks(line, from)) {
+      if (line.slice(link.from - from, link.to - from) !== masked.slice(link.from - from, link.to - from)) continue;
+      const start = link.from - from;
+      if (start > 0 && line[start - 1] === '\\') continue;
+      result.push(link);
     }
-    if (frontmatter) {
-      if (trimmed === '---' || trimmed === '+++' || trimmed === '...') frontmatter = false;
-      offset += sourceLine.length;
-      continue;
-    }
-    const marker = comment ? null : /^ {0,3}(`{3,}|~{3,})/.exec(line);
-    if (fence) {
-      if (marker && marker[1][0] === fence.char && marker[1].length >= fence.width &&
-          line.slice(marker[0].length).trim() === '') fence = null;
-      offset += sourceLine.length;
-      continue;
-    }
-    if (marker) {
-      fence = { char: marker[1][0], width: marker[1].length };
-      offset += sourceLine.length;
-      continue;
-    }
-    const scanned = scanMarkdownLine(line, comment);
-    comment = scanned.comment;
-    result.push(...collectLinks(scanned.masked, offset));
-    offset += sourceLine.length;
   }
   return result;
 }

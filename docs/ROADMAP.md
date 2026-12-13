@@ -7,7 +7,7 @@ separate maintainer approval.
 
 ## Technical work
 
-- [ ] Record findings and acceptance criteria; regression tests first.
+- [x] Record findings and acceptance criteria; regression tests first (PR #28; pending merge).
 - [ ] Shared Markdown protection, in focused stages: comments first,
       then remaining code/container/frontmatter edge cases (A02).
 - [ ] Normalize settings and preserve existing data.json keys (A05).

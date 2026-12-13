@@ -334,7 +334,20 @@ describe('Linker in a real Obsidian (isolated vault)', () => {
       const off = hasWidget();
       plugin.settings.externalEnabled = true;
       plugin.refreshExternalLinkViews();
-      await waitUntil({ message: 'External-link widget did not return after enabling', predicate: hasWidget });
+      try {
+        await waitUntil({ message: 'External-link widget did not return after enabling', predicate: hasWidget });
+      } catch (error) {
+        const cm = view.editor.cm;
+        throw new Error('External-widget refresh diagnostic: ' + JSON.stringify({
+          enabled: plugin.settings.externalEnabled,
+          cursor: view.editor.getCursor(),
+          selectionHead: cm?.state.selection.main.head,
+          visibleRanges: cm?.visibleRanges?.map(range => ({ from: range.from, to: range.to })),
+          document: view.editor.getValue(),
+          remainingLinks: [...view.containerEl.querySelectorAll('[role="link"]')]
+            .map(element => ({ title: element.getAttribute('title'), text: element.textContent }))
+        }) + '; cause: ' + String(error));
+      }
       const on = hasWidget();
       return { before, off, on };
     });

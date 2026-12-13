@@ -94,22 +94,33 @@ const t = (key, params={}) => key + (params.path || '');
   const rendered = __test.collectRenderableExternalLinks(markdown);
   assert.deepEqual(rendered.map(match => match.label), ['Visible', 'Visible image']);
 
-  // A widget must disappear as soon as external links are disabled.
+  // Explicit configuration invalidation must rebuild widgets in both
+  // directions without a selection or document change (CodeMirror E2E case).
   const config = {externalEnabled:true, externalFormat:'wiki', externalOpenMode:'open'};
   const controller = __test.getExternalEditorExtension(() => config, t);
   let dispatchCount = 0;
   const view = { state:{doc:{sliceString:(from,to)=>markdown.slice(from,to)},
     selection:{main:{head:0}, ranges:[]}}, visibleRanges:[{from:0,to:markdown.length}],
-    dispatch(spec){ dispatchCount++; this.instance.update({view:this, selectionSet:true, docChanged:false, viewportChanged:false}); }};
+    dispatch(spec) {
+      dispatchCount++;
+      assert.ok(Array.isArray(spec.effects) || spec.effects, 'Refresh should dispatch a state effect');
+      assert.equal(spec.selection, undefined, 'Refresh must never move the cursor');
+      this.instance.update({view:this, transactions:[{effects:[spec.effects]}],
+        selectionSet:false, docChanged:false, viewportChanged:false});
+    } };
   view.instance = new externalWidgetClass(view);
   assert.equal(view.instance.decorations.length, 2);
   config.externalEnabled = false;
   controller.refresh();
   assert.equal(dispatchCount, 1);
   assert.deepEqual(view.instance.decorations, []);
+  config.externalEnabled = true;
+  controller.refresh();
+  assert.equal(dispatchCount, 2);
+  assert.equal(view.instance.decorations.length, 2, 'Widgets should return when the setting is reenabled');
   view.instance.destroy();
   controller.refresh();
-  assert.equal(dispatchCount, 1);
+  assert.equal(dispatchCount, 2);
 
   // Reading View-only delegation: never intercept an unrelated sidebar link.
   const wasElement = global.Element;

@@ -1,7 +1,7 @@
 import { App, Editor, Modal, Notice, Setting } from 'obsidian';
 import { pickLocalPath, openLocalPath, revealLocalPath } from './externalPlatform';
 import { Decoration, DecorationSet, EditorView, ViewPlugin, ViewUpdate, WidgetType } from '@codemirror/view';
-import type { Range } from '@codemirror/state';
+import { StateEffect, type Range } from '@codemirror/state';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -260,6 +260,9 @@ export function collectRenderableExternalLinks(text: string): ExternalMatch[] {
 
 export function getExternalEditorExtension(config: () => ExternalConfig, t: Translate) {
   const activeViews = new Set<EditorView>();
+  // Settings changes are not document/selection changes. Invalidate widgets
+  // explicitly without moving the caret or rewriting the document.
+  const refreshEffect = StateEffect.define<void>();
   class ExternalLinkWidget extends WidgetType {
     constructor(private target: string, private label: string) { super(); }
     eq(other: ExternalLinkWidget): boolean { return this.target === other.target && this.label === other.label; }
@@ -298,7 +301,8 @@ export function getExternalEditorExtension(config: () => ExternalConfig, t: Tran
     private view: EditorView;
     constructor(view: EditorView) { this.view = view; activeViews.add(view); this.decorations = build(view); }
     update(update: ViewUpdate): void {
-      if (update.docChanged || update.selectionSet || update.viewportChanged) {
+      if (update.docChanged || update.selectionSet || update.viewportChanged ||
+        update.transactions.some(transaction => transaction.effects.some(effect => effect.is(refreshEffect)))) {
         this.decorations = build(update.view);
       }
     }
@@ -307,7 +311,7 @@ export function getExternalEditorExtension(config: () => ExternalConfig, t: Tran
   return {
     extension,
     refresh: () => {
-      for (const view of activeViews) view.dispatch({ selection: view.state.selection });
+      for (const view of activeViews) view.dispatch({ effects: refreshEffect.of(undefined) });
     }
   };
 }

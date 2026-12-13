@@ -81,6 +81,9 @@ Reassess the override when upgrading eslint-plugin-obsidianmd; remove it
 when no longer needed. Do not apply forced npm audit downgrades.
 The updated lint tooling requires Node.js 22.13+ within the Node 22 series.
 An audit result is a snapshot, not a guarantee of security.
+The experimental E2E lockfile update also reported zero findings on
+2026-12-13. Its temporary overrides cross some upstream compatibility
+ranges; see the E2E README for rationale and required desktop validation.
 
 ## CI and release safety
 
@@ -97,7 +100,7 @@ history cleanup. Do not assume deleting a current file removes old exposure.
 Use the isolated temporary Obsidian profile and vault for E2E checks.
 These are application-level isolation, not a filesystem sandbox. Prefer a
 separate disposable VM without private files, credentials or clipboard sharing
-while E2E dependencies have unresolved advisories. CI audits the root and E2E
+even if the E2E audit reports zero findings. CI audits the root and E2E
 lockfiles separately; advisory findings and unavailable audit results require
 review even when CI succeeds.
 Native paste shortcuts must never run in a normal desktop session without

@@ -63,4 +63,35 @@ describe('Linker external links in Reading View', () => {
       currentFile: 'e2e-reading-external.md'
     });
   });
+  it('intercepts a missing external file in a real popout Reading View', async () => {
+    const result = await run(async ({ app, obsidianModule, lib: { waitUntil } }) => {
+      const plugin = app.plugins.plugins.linker;
+      plugin.settings.externalEnabled = true;
+      plugin.settings.language = 'en';
+      await plugin.saveSettings();
+      const missing = app.vault.adapter.getBasePath() + '/__linker_missing_popout__/report.pdf';
+      const file = await app.vault.create('e2e-popout-external.md','[Missing](<file://' + missing + '>)');
+      const leaf = app.workspace.getLeaf('window');
+      try {
+        await leaf.openFile(file);
+        const view = leaf.view;
+        if (!(view instanceof obsidianModule.MarkdownView)) throw new Error('No popout Markdown view');
+        await view.setState({...view.getState(),file:file.path,mode:'preview'},{history:false});
+        const doc = view.containerEl.ownerDocument;
+        if (doc === document) throw new Error('Expected a separate document');
+        const findAnchor = () => [...view.containerEl.querySelectorAll('.markdown-preview-view a')]
+          .find(a => (a.getAttribute('href') || a.getAttribute('data-href') || '').startsWith('file://'));
+        await waitUntil({message:'Missing rendered popout link',predicate:()=>Boolean(findAnchor())});
+        const anchor = findAnchor();
+        let fallback = false;
+        // If Linker fails to intercept at capture, block the native shell
+        // action at the anchor anyway, keeping the test safe.
+        anchor.addEventListener('click', event => {fallback=true;event.preventDefault();event.stopImmediatePropagation();},{once:true});
+        const event = new doc.defaultView.MouseEvent('click',{bubbles:true,cancelable:true,button:0});
+        anchor.dispatchEvent(event);
+        return {prevented:event.defaultPrevented,fallback,separate:true};
+      } finally {leaf.detach();}
+    });
+    expect(result).toEqual({prevented:true,fallback:false,separate:true});
+  });
 });

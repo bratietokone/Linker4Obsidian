@@ -1,6 +1,8 @@
 'use strict';
 const assert = require('node:assert/strict');
 const Module = require('node:module');
+const { EditorState, StateField } = require('@codemirror/state');
+const mockEditorInfoField = StateField.define({create: () => ({file: activeFile}), update: value => value});
 const mockEvents = {};
 const commands = {};
 let uiLanguage = 'ru';
@@ -36,6 +38,7 @@ class MockPlugin {
   registerEditorExtension(handler) { if (typeof handler === 'function') updateCallback = handler; }
   registerDomEvent() {}
   registerEvent() {}
+  register() {}
   addCommand(command) { commands[command.id] = command; }
 }
 class MockMarkdownView {}
@@ -53,7 +56,7 @@ class MockCM {
 }
 const orig = Module._load;
 Module._load = function(request, parent, main) {
-  if (request === 'obsidian') return { Plugin: MockPlugin, MarkdownView: MockMarkdownView, PluginSettingTab: MockSettingTab,
+  if (request === 'obsidian') return { Plugin: MockPlugin, MarkdownView: MockMarkdownView, PluginSettingTab: MockSettingTab, editorInfoField: mockEditorInfoField,
     Modal: class {}, Notice: class {}, Setting: MockSetting, App: class {}, Editor: class {}, TFile: class {}, getLanguage: () => uiLanguage };
   if (request === '@codemirror/view') return { EditorView: MockCM, ViewPlugin: {fromClass: () => ({external: true})}, WidgetType: class {}, Decoration: {none: [], replace: () => ({range:()=>({})}), set:()=>[]} };
   return orig.call(this, request, parent, main);
@@ -62,11 +65,19 @@ const { default: Linker } = require('../main.js');
 Module._load = orig;
 
 const activeFile = { path: 'test.md', extension: 'md' };
+const stateForDoc = (doc, info = {file: activeFile}) => ({doc, field: field => {
+  assert.equal(field, mockEditorInfoField); return info;
+}});
+const paste = (event, editor, info = {file: activeFile, editor}) => {
+  editor.listSelections ??= () => [{anchor:{line:0,ch:0},head:{line:0,ch:0}}];
+  return mockEvents['editor-paste'](event, editor, info);
+};
 const app = {
   metadataCache: { getFirstLinkpathDest() { return null; } },
   workspace: {
     getActiveFile: () => activeFile,
     getLeavesOfType: () => [],
+    onLayoutReady: () => {},
     on: (event, listener) => { mockEvents[event] = listener; return {event}; }
   },
   vault: { getMarkdownFiles: () => [] }
@@ -117,17 +128,17 @@ const app = {
     lineAt: () => ({ text: '[[photo.png]]' })
   };
   let patch = null;
-  const view = { hasFocus: true, state: {doc}, dispatch: changes => {patch = changes.changes;} };
-  updateCallback({docChanged: true, view, state: {doc}, changes: {
+  const view = { hasFocus: true, state: stateForDoc(doc), dispatch: changes => {patch = changes.changes;} };
+  updateCallback({transactions:[],docChanged: true, view, state: stateForDoc(doc), changes: {
     iterChanges(callback) { callback(2, 2, 2, 11, {toString:()=> 'photo.png'}); }
   }});
   await Promise.resolve();
-  assert.deepEqual(patch, {from:0,to:0,insert:'!'});
+  assert.deepEqual(patch, [{from:0,to:0,insert:'!'}]);
 
   // Paste an entire valid YouTube URL into a blank Markdown note.
   let pasted = null, prevented = false;
   const editor = {getValue:()=>'',getCursor:()=>({line:0,ch:0}), replaceSelection:x=>{pasted=x;}};
-  mockEvents['editor-paste']({
+  paste({
     defaultPrevented:false, preventDefault(){prevented=true;},
     clipboardData:{files:[],getData:()=> 'https://youtu.be/dQw4w9WgXcQ'}
   },editor);
@@ -136,7 +147,7 @@ const app = {
 
   // Replacing selected text on its own line should still embed the video.
   pasted = null;
-  mockEvents['editor-paste']({
+  paste({
     defaultPrevented:false, preventDefault(){},
     clipboardData:{files:[],getData:()=> 'https://youtu.be/dQw4w9WgXcQ'}
   }, { getValue:()=> 'selected', getCursor:(which)=>({line:0,ch:which==='to'?8:0}), replaceSelection:x=>{pasted=x;} });
@@ -144,7 +155,7 @@ const app = {
 
   // No interception if user is editing a code block.
   let protectedPaste = false;
-  mockEvents['editor-paste']({
+  paste({
     defaultPrevented:false, preventDefault(){protectedPaste=true;},
     clipboardData:{files:[],getData:()=> 'https://youtu.be/dQw4w9WgXcQ'}
   },{
@@ -163,12 +174,13 @@ const app = {
       lineAt: () => ({text})
     };
     let patch = null;
-    const view = { hasFocus: true, state: {doc}, dispatch: transaction => { patch = transaction.changes; } };
-    updateCallback({docChanged:true, view, state:{doc}, changes:{
+    const view = { hasFocus: true, state: stateForDoc(doc), dispatch: transaction => { patch = transaction.changes; } };
+    updateCallback({transactions:[],docChanged:true, view, state:stateForDoc(doc), changes:{
       iterChanges(callback) { callback(0, 0, start, end, {toString:() => inserted}); }
     }});
     await Promise.resolve();
-    return patch ? text.slice(0, patch.from) + patch.insert + text.slice(patch.to) : text;
+    return patch ? require('@codemirror/state').EditorState.create({doc:text})
+      .update({changes:patch}).state.doc.toString() : text;
   }
 
   assert.equal(await simulateEditorTyping(url), expectedEmbed);
@@ -176,6 +188,110 @@ const app = {
   assert.equal(await simulateEditorTyping(url, 'Q', url.length - 1, url.length), url);
   // Once the user finishes typing with whitespace, auto conversion may run.
   assert.equal(await simulateEditorTyping(url + ' ', ' ', url.length, url.length + 1), expectedEmbed + ' ');
+
+  // Simulate real disjoint CodeMirror edits and inspect the dispatched
+  // transaction, not just the resulting text.
+  async function simulateChanges(before, changes) {
+    const {EditorState} = require('@codemirror/state');
+    const state = EditorState.create({doc:before, extensions:[mockEditorInfoField]});
+    const tx = state.update({changes});
+    let dispatched = null;
+    const view = {hasFocus:true,state:tx.state,dispatch(spec){dispatched=spec.changes;}};
+    updateCallback({transactions:[tx],docChanged:true,view,state:tx.state,changes:tx.changes});
+    await Promise.resolve();
+    return {text:dispatched ? tx.state.update({changes:dispatched}).state.doc.toString() : tx.state.doc.toString(),dispatched};
+  }
+  const between = '[[a]] [[old.png]] [[b]]';
+  const multi = await simulateChanges(between,[
+    {from:3,insert:'.png'},{from:between.lastIndexOf(']]'),insert:'.pdf'}]);
+  assert.equal(multi.text,'![[a.png]] [[old.png]] ![[b.pdf]]');
+  assert.deepEqual(multi.dispatched,[{from:0,to:0,insert:'!'},{from:'[[a.png]] [[old.png]] '.length,to:'[[a.png]] [[old.png]] '.length,insert:'!'}]);
+  const pastedLines = await simulateChanges('',[{from:0,insert:'plain\n[[new.png]]\n[[next.pdf]]'}]);
+  assert.equal(pastedLines.text,'plain\n![[new.png]]\n![[next.pdf]]');
+  const newline = await simulateChanges(url,[{from:url.length,insert:'\n'}]);
+  assert.equal(newline.text,expectedEmbed+'\n');
+  const adjacent = await simulateChanges('[[old.png]]',[{from:11,insert:' '}]);
+  assert.equal(adjacent.text,'[[old.png]] ');
+  assert.equal(adjacent.dispatched,null);
+  const mid = '[[a]]\n'+url+'\n[[b]]';
+  const mixed = await simulateChanges(mid,[{from:3,insert:'.png'},{from:mid.lastIndexOf(']]'),insert:'.pdf'}]);
+  assert.equal(mixed.text,'![[a.png]]\n'+url+'\n![[b.pdf]]');
+  console.log('Disjoint editor changes, exact patches and multiline paste checks passed.');
+  // A06: the same relative link resolves differently in the active pane
+  // and in the editor that actually emitted the update.
+  const sourceFile = {path:'other/source.md',extension:'md'};
+  const sourceEditor = {};
+  const sourceInfo = {file:sourceFile,editor:sourceEditor};
+  const originalResolver = app.metadataCache.getFirstLinkpathDest;
+  const paths = [];
+  app.metadataCache.getFirstLinkpathDest = (_target,path) => {
+    paths.push(path);
+    return {extension:path === sourceFile.path ? 'png' : 'md'};
+  };
+  async function originChange(info, beforeDispatch) {
+    const state = EditorState.create({doc:'',extensions:info ? [mockEditorInfoField.init(()=>info)] : []});
+    const tx = state.update({changes:{from:0,insert:'[[relative]]'}});
+    let patch = null;
+    const origin = {hasFocus:true,state:tx.state,dispatch(spec){patch=spec.changes;}};
+    updateCallback({transactions:[tx],docChanged:true,view:origin,state:tx.state,changes:tx.changes});
+    beforeDispatch?.(origin);
+    await Promise.resolve();
+    return patch;
+  }
+  assert.deepEqual(await originChange(sourceInfo),[{from:0,to:0,insert:'!'}]);
+  assert.deepEqual(paths,['other/source.md']);
+  assert.equal(await originChange(null),null,'No originating context must not use active file');
+  assert.equal(await originChange({file:null}),null);
+  assert.equal(await originChange(sourceInfo,()=>{sourceInfo.file=activeFile;}),null,'Same document, different file');
+  sourceInfo.file=sourceFile;
+  assert.equal(await originChange(sourceInfo,()=>{sourceFile.path='other/renamed.md';}),null,'Renamed file');
+  sourceFile.path='other/source.md';
+  assert.equal(await originChange(sourceInfo,()=>{sourceInfo.editor={};}),null,'Replaced editor');
+  sourceInfo.editor=sourceEditor;
+  assert.equal(await originChange(sourceInfo,view=>{view.hasFocus=false;}),null);
+  assert.equal(await originChange(sourceInfo,view=>{view.state=view.state.update({changes:{from:0,insert:'x'}}).state;}),null);
+  assert.deepEqual(paths,['other/source.md'],'Stale events must not resolve links');
+  app.metadataCache.getFirstLinkpathDest = originalResolver;
+
+  let originPaste = null;
+  const pasteEditor = {listSelections:()=>[{}],getValue:()=>'',getCursor:()=>({line:0,ch:0}),replaceSelection:value=>{originPaste=value;}};
+  function originPasteEvent(info) {
+    let prevented = false;
+    mockEvents['editor-paste']({
+      defaultPrevented:false, preventDefault(){prevented=true;},
+      clipboardData:{files:[],getData:()=>url}
+    },pasteEditor,info);
+    return prevented;
+  }
+  assert.equal(originPasteEvent({file:sourceFile,editor:pasteEditor}),true);
+  assert.equal(originPaste,expectedEmbed);
+  originPaste=null;
+  assert.equal(originPasteEvent(undefined),false);
+  assert.equal(originPasteEvent({file:null,editor:pasteEditor}),false);
+  assert.equal(originPasteEvent({file:sourceFile,editor:{}}),false);
+  assert.equal(originPasteEvent({file:{path:'other/image.png',extension:'png'},editor:pasteEditor}),false);
+  assert.equal(originPaste,null);
+  console.log('Originating editor context and stale/missing context checks passed.');
+
+  // A07: history replay is not new typing. Real CodeMirror transactions
+  // carry undo/redo annotations; a normal insertion still converts.
+  async function replay(event) {
+    const state = EditorState.create({doc:expectedEmbed,extensions:[mockEditorInfoField]});
+    const tx = state.update({changes:{from:0,to:state.doc.length,insert:url},userEvent:event});
+    let patch = null;
+    const view = {hasFocus:true,state:tx.state,dispatch(spec){patch=spec.changes;}};
+    updateCallback({transactions:[tx],docChanged:true,view,state:tx.state,changes:tx.changes});
+    await Promise.resolve();
+    return patch;
+  }
+  assert.equal(await replay('undo'),null);
+  assert.equal(await replay('redo'),null);
+  assert.ok((await replay('input.paste')).length);
+  pasteEditor.listSelections=()=>[{},{}];
+  assert.equal(originPasteEvent({file:sourceFile,editor:pasteEditor}),false);
+  assert.equal(originPaste,null);
+  console.log('Undo/redo history and multi-selection paste guard checks passed.');
+
   plugin.settings.pasteYouTube = false;
   assert.equal(await simulateEditorTyping(url), url);
   // Automatic Wiki attachment rules must continue to work independently.
@@ -185,7 +301,7 @@ const app = {
   assert.equal(manual.text, expectedEmbed);
 
   let interception = false, inserted = false;
-  mockEvents['editor-paste']({
+  paste({
     defaultPrevented:false, preventDefault(){interception=true;},
     clipboardData:{files:[],getData:()=>url}
   }, {replaceSelection(){inserted=true;}});
@@ -236,4 +352,106 @@ const app = {
   await zhPlugin.onload();
   assert.match(commands['convert-entire-vault'].name, /预览/);
   console.log('YouTube toggle, live-typing and 15+ integration smoke checks passed.');
+  {
+    // A05: test persisted JSON at the actual plugin load boundary as well as
+    // the pure normalizer. None of these loads may rewrite the stored data.
+    const { normalizeSettings, transformText } = require('../main.js').__test;
+    const expectedDefaults = {
+      language: 'auto', externalEnabled: true, externalFormat: 'markdown',
+      externalOpenMode: 'open', automaticWiki: true, automaticYouTube: true,
+      pasteYouTube: true,
+      rules: {markdown:'link',image:'embed',pdf:'embed',video:'embed',audio:'embed',other:'link'},
+      additionalEmbedExtensions: '', additionalLinkExtensions: ''
+    };
+    const invalidRoots = [null, undefined, [], [1], 0, true, 'broken'];
+    for (const raw of invalidRoots) {
+      assert.deepEqual(normalizeSettings(raw), expectedDefaults);
+      storedData = raw;
+      const instance = new Linker();
+      instance.app = app;
+      await instance.onload();
+      assert.deepEqual(instance.settings, expectedDefaults);
+      assert.equal(storedData, raw, 'Loading must not save repaired settings');
+    }
+
+    const valid = {
+      language: 'zh-CN', externalEnabled: false, externalFormat: 'wiki',
+      externalOpenMode: 'reveal', automaticWiki: false, automaticYouTube: false,
+      pasteYouTube: true, rules: {markdown:'embed',image:'link',pdf:'link',video:'link',audio:'link',other:'embed'},
+      additionalEmbedExtensions: '.epub, tif', additionalLinkExtensions: 'PDF; zip',
+      futureOption: {enabled: true}
+    };
+    assert.deepEqual(normalizeSettings(valid), valid);
+    for (const language of ['auto','en','ru','es','zh-CN']) {
+      assert.equal(normalizeSettings({language}).language, language);
+    }
+    for (const key of ['externalEnabled','automaticWiki','automaticYouTube','pasteYouTube']) {
+      for (const value of [false,true]) assert.equal(normalizeSettings({[key]:value})[key],value);
+      for (const value of [null,0,1,'false',{},[]]) {
+        assert.equal(normalizeSettings({[key]:value})[key],expectedDefaults[key]);
+      }
+    }
+    for (const key of ['language','externalFormat','externalOpenMode','additionalEmbedExtensions','additionalLinkExtensions']) {
+      for (const value of [null,0,false,{},[]]) {
+        assert.equal(normalizeSettings({[key]:value})[key],expectedDefaults[key]);
+      }
+    }
+    for (const key of ['language','externalFormat','externalOpenMode']) {
+      assert.equal(normalizeSettings({[key]:'invalid'})[key],expectedDefaults[key]);
+    }
+    for (const value of [null,[],0,'broken']) {
+      assert.deepEqual(normalizeSettings({rules:value}).rules,expectedDefaults.rules);
+    }
+    for (const key of Object.keys(expectedDefaults.rules)) {
+      for (const value of ['link','embed']) assert.equal(normalizeSettings({rules:{[key]:value}}).rules[key],value);
+      for (const value of [null,0,false,'invalid',{},[]]) {
+        assert.equal(normalizeSettings({rules:{[key]:value}}).rules[key],expectedDefaults.rules[key]);
+      }
+    }
+
+    const mixed = {language:42, externalEnabled:false, externalFormat:'wiki',
+      externalOpenMode:'invalid', automaticWiki:true, automaticYouTube:false,
+      pasteYouTube:'false', additionalEmbedExtensions:[], additionalLinkExtensions:'pdf',
+      rules:{image:'link',pdf:null,futureRule:'keep'}, futureOption:'keep'};
+    const snapshot = JSON.stringify(mixed);
+    storedData = mixed;
+    const repaired = new Linker();
+    repaired.app = app;
+    await repaired.onload();
+    assert.equal(JSON.stringify(mixed),snapshot);
+    assert.equal(storedData,mixed);
+    assert.deepEqual(repaired.settings, {
+      ...expectedDefaults, externalEnabled:false, externalFormat:'wiki', automaticYouTube:false,
+      additionalLinkExtensions:'pdf', rules:{...expectedDefaults.rules,image:'link',futureRule:'keep'},
+      futureOption:'keep'
+    });
+    assert.equal(transformText('[[x.pdf]] [[x.png]] [[x.mp3]]',activeFile.path,app,repaired.settings).text,
+      '[[x.pdf]] [[x.png]] ![[x.mp3]]');
+    settingTab.display(); // invalid input must not break settings UI initialization
+    await repaired.saveSettings();
+    assert.deepEqual(storedData,repaired.settings);
+    assert.equal(storedData.futureOption,'keep');
+    const reloaded = new Linker();
+    reloaded.app = app;
+    await reloaded.onload();
+    assert.deepEqual(reloaded.settings,repaired.settings);
+    reloaded.settings.rules.image='embed';
+    assert.equal(repaired.settings.rules.image,'link');
+    const first = normalizeSettings(null), second = normalizeSettings(null);
+    first.rules.image='link';
+    assert.equal(second.rules.image,'embed');
+    assert.equal(normalizeSettings(null).rules.image,'embed');
+
+    const inherited = Object.create({automaticWiki:false, rules:{image:'link'}});
+    assert.deepEqual(normalizeSettings(inherited),expectedDefaults);
+    const special = JSON.parse('{"__proto__":{"automaticWiki":false},"rules":{"__proto__":{"image":"link"}}}');
+    const safe = normalizeSettings(special);
+    assert.equal(Object.getPrototypeOf(safe),Object.prototype);
+    assert.equal(Object.getPrototypeOf(safe.rules),Object.prototype);
+    assert.equal(safe.automaticWiki,true);
+    assert.equal(safe.rules.image,'embed');
+    assert.equal(({}).automaticWiki,undefined);
+    console.log('Settings normalization, load/save compatibility and independent defaults passed.');
+  }
+
 })().catch(err=>{console.error(err);process.exitCode=1;});

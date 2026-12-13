@@ -93,28 +93,52 @@ To audit the E2E lockfile separately (requires network):
 
 ## E2E dependency security
 
-The 2026-12-13 audit of the nested lockfile reported 21 affected dependency
-entries (12 high, 9 moderate), including transitive basic-ftp, extract-zip,
-deepmerge-ts, css-what, glob and minimatch. This is a dated snapshot, not an
-allowlist. The suggested forced remediation downgraded
-obsidian-integration-testing from 19.0.0 to 1.2.1; do not apply it blindly.
-No compatible complete remediation was established by that audit.
+The initial 2026-12-13 nested lockfile audit reported 21 affected dependency
+entries (12 high, 9 moderate). The maintainer's experimental updated lockfile
+reported zero known vulnerabilities and passed npm ci --dry-run. The updated
+tree removes extract-zip and reduces registry packages from 355 to 290.
+The earlier 20-test desktop pass predates these dependency changes.
+A subsequent isolated Fedora 45 VM run at aa554cd on 2026-12-13 passed
+all 20 existing desktop cases with the updated dependency tree (5 suites,
+8.65 s); both lockfile audits reported zero findings. See
+[the integration acceptance record](../../docs/INTEGRATION_TEST_PLAN.md).
+The independent Cheerio smoke result is still outstanding in that record.
 
-In particular, extract-zip has archive extraction path traversal advisories
-(GHSA-jmr9-qjv8-65gv and GHSA-7pqw-9j4j-h8q3). A separate Obsidian profile
-and vault do not sandbox the test runner or its dependencies. Prefer a
+Temporary npm overrides in the nested manifest:
+- obsidian-integration-testing -> webdriverio 9.32.0: updates the WDIO family,
+  deepmerge-ts and archiver without downgrading the harness.
+- @wdio/utils -> @puppeteer/browsers 3.3.2: removes the older browser helper,
+  extract-zip and the old proxy/FTP chain.
+- puppeteer-core 26.1.0: retains the harness's original Puppeteer version and
+  prevents npm selecting a second, vulnerable version for WDIO's optional peer.
+- @wdio/config -> glob 14.0.8: fixes vulnerable glob and its dependency chain.
+- readdir-glob -> minimatch ^11.0.13: resolves the remaining minimatch findings.
+- chromium-bidi -> zod ^4.6.6: keeps the patched Zod release.
+- css-what 8.1.0: resolves selector parser advisories in Cheerio's tree.
+
+Several overrides cross upstream major-version or peer ranges (especially
+Puppeteer, glob, minimatch, and the ESM-only css-what). A successful audit
+does not establish runtime compatibility. Reassess overrides on every
+harness upgrade, remove them when upstream ranges permit, and do not use
+forced audit downgrades or bypass peer resolution.
+
+Before accepting the updated dependencies, install from the nested lockfile
+in a dedicated test VM, run the lockfile audit and check, and run all 20 real
+Obsidian E2E cases. Check Cheerio's selector compatibility independently:
+from tests/e2e after setup, run
+
+    node --input-type=module -e 'import {load} from "cheerio"; import assert from "node:assert/strict"; const $ = load("<ul><li class=x>one</li><li>two</li></ul>"); assert.equal($("ul > li.x").text(),"one"); assert.equal($("li:first-child").text(),"one"); assert.equal($("li:not(.x)").text(),"two");'
+
+A separate Obsidian profile and vault are not a security sandbox. Prefer a
 disposable dedicated test VM without personal vaults, credentials, shared
-home directories or clipboard integration for future desktop runs. Use only
-trusted Obsidian binaries and synthetic fixtures; avoid untrusted archives,
-remote inputs and proxy configuration. Run without elevated privileges.
-If VM isolation is unavailable, defer optional desktop tests rather than
-assuming a temporary profile protects the host.
+home directories or clipboard integration even when audits report zero.
+Use trusted binaries and synthetic fixtures, without elevated privileges.
+Never run OS-level paste shortcuts on an ordinary desktop.
 
 CI audits the nested lockfile separately without installing or running the
 E2E harness. Both audit reports are retained in the existing dependency-audit
 artifact. Findings are advisory and visible; a successful CI is not evidence
-of zero vulnerabilities. Reassess upstream updates and compatible dependency
-changes, validate the lockfile, and rerun the desktop tests in isolation.
+of zero vulnerabilities or desktop compatibility.
 
 ## Controlled paste E2E scenarios
 
@@ -134,3 +158,80 @@ These tests do not read or write the OS clipboard. Run just these cases with:
 Do not add `pressKey({ key: 'v', modifiers: ['Mod'] })` or similar native
 paste shortcuts unless an independently isolated clipboard display session
 has been set up and verified.
+
+## Dedicated VM native clipboard checks
+
+The ordinary 29-case suite remains clipboard-independent. A separate
+`test:e2e:native` command now checks real Ctrl+V with embedding on/off.
+Only use a disposable Linux Wayland VM with **shared clipboard disabled**,
+no personal vaults, no shared folders, and an unlocked graphical session.
+Virtualization detection and environment flags do not verify isolation:
+the operator must check the VM settings first. Do not use a normal desktop
+or CI. This command replaces the VM clipboard with synthetic fixture data
+and clears it afterwards; it does not preserve prior contents.
+
+Install the Fedora package `wl-clipboard` in the test VM if missing.
+With the graphical session environment available, run:
+
+    LINKER_NATIVE_VM_TESTS=1 OBSIDIAN_E2E_VISIBLE=1 npm run test:e2e:native
+
+The native config checks explicit opt-in, VM detection, Wayland environment,
+visible mode and wl-clipboard tools. The suite writes and verifies the
+fixture before issuing a trusted paste shortcut, rejects unexpected paste
+payloads at the renderer capture phase, and asserts only fixture equality.
+Ordinary tests still prohibit native paste shortcuts. CI checks the new
+files' syntax only. CI 49173034595 and both native clipboard cases passed
+at 296d27a on the isolated Fedora Wayland VM in 3.51 s. Actual OS file
+picker and shell launch/reveal are checked separately with harmless
+fixtures; no new desktop automation framework is required.
+
+## Native file dialog and shell smoke checklist (dedicated VM only)
+
+Close the harness-owned instance first. Create a new disposable vault and
+separate external fixtures (not inside the vault). From the repository root:
+
+```bash
+set -e
+npm run build
+root=$(mktemp -d /tmp/linker-native-files.XXXXXXXX)
+mkdir -p "$root/vault/.obsidian/plugins/linker" "$root/external/Test folder"
+cp main.js manifest.json "$root/vault/.obsidian/plugins/linker/"
+printf '[]\n' > "$root/vault/.obsidian/community-plugins.json"
+printf '# Native file smoke test\n\n' > "$root/vault/Test.md"
+printf 'Linker test fixture\n' > "$root/external/Sample file.txt"
+printf 'Non-executable test content\n' > "$root/external/Reveal-only.txt"
+chmod +x "$root/external/Reveal-only.txt"
+printf 'Test vault: %s/vault\nExternal fixtures: %s/external\n' "$root" "$root"
+```
+
+Open only the printed temporary vault in Obsidian on the dedicated VM,
+trust this synthetic vault, enable Linker in Community plugins, enable
+external links, set language to English if desired, and open Test.md.
+Select Live Preview/source mode for inserting links. Do not select real
+user files. In the native file chooser navigate to the printed fixture
+folder; manual absolute path entry is not a successful picker test.
+
+1. Insert link to external file -> Browse -> select Sample file.txt.
+   Verify path and default display name, insert the link in Wiki format.
+2. Repeat in Markdown format. Both links should open the same harmless
+   text file in the default application (if a handler is installed).
+   Check one in Live Preview, one in Reading View.
+3. Insert link to external folder -> Browse -> select Test folder.
+   Open it with the default file manager.
+4. Open either chooser again and cancel it. The Linker dialog should
+   remain usable for manual path entry; cancel the Linker dialog too.
+   Note content must not change. If no native chooser is available,
+   record that limitation separately, not as a successful picker.
+5. Set On click to Show in file manager and click the sample file link.
+   The file manager should reveal the file. Set On click back to Open in
+   default application / file manager; insert a link to Reveal-only.txt
+   and verify it is revealed, not opened or executed. This file contains
+   only harmless text, despite its executable permission bit.
+
+Record each observation and any missing desktop handlers, plus the tested
+Obsidian version. Close the temporary vault when finished; remove only the
+specific generated temporary directory after verifying its path. No real
+vaults or personal paths should be included in reports. This is a manual
+smoke check, not OS-wide compatibility certification. All eight manual
+checks passed as reported by the maintainer at 908b62d, with no remarks.
+See the [acceptance record](../../docs/INTEGRATION_TEST_PLAN.md).

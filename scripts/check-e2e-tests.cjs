@@ -28,4 +28,10 @@ for (const name of names) {
 
   execFileSync(process.execPath, ['--check', fullPath], { stdio: 'inherit' });
 }
-console.log('E2E clipboard safety check and syntax verified for ' + names.length + ' suites.');
+// Native-only files receive syntax checks but are not part of the ordinary
+// suite or its shortcut allowance. The dedicated config checks VM opt-in.
+const nativeNames = fs.readdirSync(dir).filter(name => name.endsWith('.native.test.mjs'));
+for (const name of [...nativeNames, 'vitest.native.config.mjs']) {
+  execFileSync(process.execPath, ['--check', path.join(dir,name)], {stdio:'inherit'});
+}
+console.log('E2E clipboard safety check and syntax verified for ' + names.length + ' ordinary suites; native-only syntax checked separately.');

@@ -26,7 +26,8 @@ without changing link rules, UI, persisted settings or command behavior.
 Dependency direction: UI/orchestration calls transformation and path rules,
 not the reverse. The transformation bundle requires no runtime Obsidian,
 Electron or CodeMirror imports; unit tests exercise it independently.
-No new dependencies. Remaining work includes resolving the originating editor (A06), reviewing
-popout event handling, performance measurements and desktop acceptance.
-The automatic listener extraction retains the active-file lookup and
-microtask guards unchanged; those are reviewed separately. No claim of complete Markdown coverage.
+No new dependencies. Automatic conversion now uses the public editorInfoField
+and editor-paste event context rather than a global active file. Deferred
+edits recheck the document, focus, file identity, captured path and editor.
+Remaining work includes native split/popout validation, external-link
+popout event handling, performance measurements and desktop acceptance. No claim of complete Markdown coverage.

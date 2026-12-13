@@ -66,3 +66,14 @@ items. Runtime desktop regressions remain pending. A02 is not closed.
 
 Indented list/quote markers and common continuation fences are also covered.
 The protection pass intentionally skips ambiguous deeply indented prose.
+
+## A06 automatic editor origin
+
+Automatic updates now obtain the source file from the documented CodeMirror
+editorInfoField; paste uses the supplied MarkdownFileInfo and verifies the
+editor identity. No active-file fallback is used. Deferred edits check the
+captured path, file identity, editor identity, document and focus again.
+Integration cases cover different source paths and stale/missing contexts.
+A controlled split-pane paste scenario is added to the desktop suite.
+Native popouts, external anchor event ownership and minimum-version desktop
+compatibility are still unverified. A06 is not closed yet.

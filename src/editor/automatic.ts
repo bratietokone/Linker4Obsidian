@@ -1,4 +1,4 @@
-import type { App, Editor, Plugin } from 'obsidian';
+import { editorInfoField, type App, type Editor, type MarkdownFileInfo, type Plugin } from 'obsidian';
 import { EditorView, type ViewUpdate } from '@codemirror/view';
 import type { LinkerSettings } from '../settings/model';
 import { transformText } from '../conversion/transform';
@@ -21,8 +21,13 @@ export class AutomaticConversionController {
       const autoYouTube = this.settings.automaticYouTube && this.settings.pasteYouTube;
       if (this.isManualApplying() || !update.docChanged || !(this.settings.automaticWiki || autoYouTube) ||
         this.applying.has(update.view) || !update.view.hasFocus) return;
-      const file = this.app.workspace.getActiveFile();
+      // Obsidian supplies the originating editor's context, including split
+      // panes and popouts. Never substitute a globally active file.
+      const info = update.state.field(editorInfoField, false);
+      const file = info?.file;
       if (!file || file.extension !== 'md') return;
+      const path = file.path;
+      const editor = info.editor;
       const ranges: Span[] = [];
       let promising = false;
       update.changes.iterChanges((_fromA, _toA, fromB, toB, inserted) => {
@@ -47,9 +52,10 @@ export class AutomaticConversionController {
       const originalDoc = update.state.doc;
       queueMicrotask(() => {
         const view = update.view;
-        if (view.state.doc !== originalDoc || !view.hasFocus) return;
-        const path = this.app.workspace.getActiveFile()?.path;
-        if (path !== file.path) return;
+        if (this.isManualApplying() || view.state.doc !== originalDoc || !view.hasFocus) return;
+        const current = view.state.field(editorInfoField, false);
+        // File objects are mutable on rename; compare the captured path too.
+        if (current?.file !== file || file.path !== path || current.editor !== editor) return;
         const input = view.state.doc.toString();
         // Convert only links intersecting text just entered, not old links on
         // the same line or elsewhere in the note.
@@ -59,7 +65,7 @@ export class AutomaticConversionController {
           ...this.settings,
           automaticYouTube: this.settings.automaticYouTube && this.settings.pasteYouTube
         };
-        const outcome = transformText(input, file.path, this.app, autoSettings, ranges);
+        const outcome = transformText(input, path, this.app, autoSettings, ranges);
         if (!outcome.edits.length) return;
         this.applying.add(view);
         try { view.dispatch({ changes: outcome.edits }); }
@@ -67,15 +73,15 @@ export class AutomaticConversionController {
       });
     }));
 
-    plugin.registerEvent(this.app.workspace.on('editor-paste', (event: ClipboardEvent, editor: Editor) => {
+    plugin.registerEvent(this.app.workspace.on('editor-paste', (event: ClipboardEvent, editor: Editor, info: MarkdownFileInfo) => {
       if (event.defaultPrevented || !this.settings.automaticYouTube || !this.settings.pasteYouTube) return;
       const clipboard = event.clipboardData;
       if (!clipboard || clipboard.files.length > 0) return;
       const text = clipboard.getData('text/plain').trim();
       const embed = youtubeEmbed(text);
       if (!embed) return;
-      const file = this.app.workspace.getActiveFile();
-      if (!file || file.extension !== 'md') return;
+      const file = info?.file;
+      if (!file || file.extension !== 'md' || info.editor !== editor) return;
       // Do not alter literal pasted text inside YAML, code fences or inline code.
       const content = editor.getValue();
       const cursor = editor.getCursor('from');

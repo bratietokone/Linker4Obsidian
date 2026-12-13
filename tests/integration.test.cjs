@@ -1,6 +1,8 @@
 'use strict';
 const assert = require('node:assert/strict');
 const Module = require('node:module');
+const { EditorState, StateField } = require('@codemirror/state');
+const mockEditorInfoField = StateField.define({create: () => ({file: activeFile}), update: value => value});
 const mockEvents = {};
 const commands = {};
 let uiLanguage = 'ru';
@@ -53,7 +55,7 @@ class MockCM {
 }
 const orig = Module._load;
 Module._load = function(request, parent, main) {
-  if (request === 'obsidian') return { Plugin: MockPlugin, MarkdownView: MockMarkdownView, PluginSettingTab: MockSettingTab,
+  if (request === 'obsidian') return { Plugin: MockPlugin, MarkdownView: MockMarkdownView, PluginSettingTab: MockSettingTab, editorInfoField: mockEditorInfoField,
     Modal: class {}, Notice: class {}, Setting: MockSetting, App: class {}, Editor: class {}, TFile: class {}, getLanguage: () => uiLanguage };
   if (request === '@codemirror/view') return { EditorView: MockCM, ViewPlugin: {fromClass: () => ({external: true})}, WidgetType: class {}, Decoration: {none: [], replace: () => ({range:()=>({})}), set:()=>[]} };
   return orig.call(this, request, parent, main);
@@ -62,6 +64,10 @@ const { default: Linker } = require('../main.js');
 Module._load = orig;
 
 const activeFile = { path: 'test.md', extension: 'md' };
+const stateForDoc = (doc, info = {file: activeFile}) => ({doc, field: field => {
+  assert.equal(field, mockEditorInfoField); return info;
+}});
+const paste = (event, editor, info = {file: activeFile, editor}) => mockEvents['editor-paste'](event, editor, info);
 const app = {
   metadataCache: { getFirstLinkpathDest() { return null; } },
   workspace: {
@@ -117,8 +123,8 @@ const app = {
     lineAt: () => ({ text: '[[photo.png]]' })
   };
   let patch = null;
-  const view = { hasFocus: true, state: {doc}, dispatch: changes => {patch = changes.changes;} };
-  updateCallback({docChanged: true, view, state: {doc}, changes: {
+  const view = { hasFocus: true, state: stateForDoc(doc), dispatch: changes => {patch = changes.changes;} };
+  updateCallback({docChanged: true, view, state: stateForDoc(doc), changes: {
     iterChanges(callback) { callback(2, 2, 2, 11, {toString:()=> 'photo.png'}); }
   }});
   await Promise.resolve();
@@ -127,7 +133,7 @@ const app = {
   // Paste an entire valid YouTube URL into a blank Markdown note.
   let pasted = null, prevented = false;
   const editor = {getValue:()=>'',getCursor:()=>({line:0,ch:0}), replaceSelection:x=>{pasted=x;}};
-  mockEvents['editor-paste']({
+  paste({
     defaultPrevented:false, preventDefault(){prevented=true;},
     clipboardData:{files:[],getData:()=> 'https://youtu.be/dQw4w9WgXcQ'}
   },editor);
@@ -136,7 +142,7 @@ const app = {
 
   // Replacing selected text on its own line should still embed the video.
   pasted = null;
-  mockEvents['editor-paste']({
+  paste({
     defaultPrevented:false, preventDefault(){},
     clipboardData:{files:[],getData:()=> 'https://youtu.be/dQw4w9WgXcQ'}
   }, { getValue:()=> 'selected', getCursor:(which)=>({line:0,ch:which==='to'?8:0}), replaceSelection:x=>{pasted=x;} });
@@ -144,7 +150,7 @@ const app = {
 
   // No interception if user is editing a code block.
   let protectedPaste = false;
-  mockEvents['editor-paste']({
+  paste({
     defaultPrevented:false, preventDefault(){protectedPaste=true;},
     clipboardData:{files:[],getData:()=> 'https://youtu.be/dQw4w9WgXcQ'}
   },{
@@ -163,8 +169,8 @@ const app = {
       lineAt: () => ({text})
     };
     let patch = null;
-    const view = { hasFocus: true, state: {doc}, dispatch: transaction => { patch = transaction.changes; } };
-    updateCallback({docChanged:true, view, state:{doc}, changes:{
+    const view = { hasFocus: true, state: stateForDoc(doc), dispatch: transaction => { patch = transaction.changes; } };
+    updateCallback({docChanged:true, view, state:stateForDoc(doc), changes:{
       iterChanges(callback) { callback(0, 0, start, end, {toString:() => inserted}); }
     }});
     await Promise.resolve();
@@ -182,7 +188,7 @@ const app = {
   // transaction, not just the resulting text.
   async function simulateChanges(before, changes) {
     const {EditorState} = require('@codemirror/state');
-    const state = EditorState.create({doc:before});
+    const state = EditorState.create({doc:before, extensions:[mockEditorInfoField]});
     const tx = state.update({changes});
     let dispatched = null;
     const view = {hasFocus:true,state:tx.state,dispatch(spec){dispatched=spec.changes;}};
@@ -206,6 +212,62 @@ const app = {
   const mixed = await simulateChanges(mid,[{from:3,insert:'.png'},{from:mid.lastIndexOf(']]'),insert:'.pdf'}]);
   assert.equal(mixed.text,'![[a.png]]\n'+url+'\n![[b.pdf]]');
   console.log('Disjoint editor changes, exact patches and multiline paste checks passed.');
+  // A06: the same relative link resolves differently in the active pane
+  // and in the editor that actually emitted the update.
+  const sourceFile = {path:'other/source.md',extension:'md'};
+  const sourceEditor = {};
+  const sourceInfo = {file:sourceFile,editor:sourceEditor};
+  const originalResolver = app.metadataCache.getFirstLinkpathDest;
+  const paths = [];
+  app.metadataCache.getFirstLinkpathDest = (_target,path) => {
+    paths.push(path);
+    return {extension:path === sourceFile.path ? 'png' : 'md'};
+  };
+  async function originChange(info, beforeDispatch) {
+    const state = EditorState.create({doc:'',extensions:info ? [mockEditorInfoField.init(()=>info)] : []});
+    const tx = state.update({changes:{from:0,insert:'[[relative]]'}});
+    let patch = null;
+    const origin = {hasFocus:true,state:tx.state,dispatch(spec){patch=spec.changes;}};
+    updateCallback({docChanged:true,view:origin,state:tx.state,changes:tx.changes});
+    beforeDispatch?.(origin);
+    await Promise.resolve();
+    return patch;
+  }
+  assert.deepEqual(await originChange(sourceInfo),[{from:0,to:0,insert:'!'}]);
+  assert.deepEqual(paths,['other/source.md']);
+  assert.equal(await originChange(null),null,'No originating context must not use active file');
+  assert.equal(await originChange({file:null}),null);
+  assert.equal(await originChange(sourceInfo,()=>{sourceInfo.file=activeFile;}),null,'Same document, different file');
+  sourceInfo.file=sourceFile;
+  assert.equal(await originChange(sourceInfo,()=>{sourceFile.path='other/renamed.md';}),null,'Renamed file');
+  sourceFile.path='other/source.md';
+  assert.equal(await originChange(sourceInfo,()=>{sourceInfo.editor={};}),null,'Replaced editor');
+  sourceInfo.editor=sourceEditor;
+  assert.equal(await originChange(sourceInfo,view=>{view.hasFocus=false;}),null);
+  assert.equal(await originChange(sourceInfo,view=>{view.state=view.state.update({changes:{from:0,insert:'x'}}).state;}),null);
+  assert.deepEqual(paths,['other/source.md'],'Stale events must not resolve links');
+  app.metadataCache.getFirstLinkpathDest = originalResolver;
+
+  let originPaste = null;
+  const pasteEditor = {getValue:()=>'',getCursor:()=>({line:0,ch:0}),replaceSelection:value=>{originPaste=value;}};
+  function originPasteEvent(info) {
+    let prevented = false;
+    mockEvents['editor-paste']({
+      defaultPrevented:false, preventDefault(){prevented=true;},
+      clipboardData:{files:[],getData:()=>url}
+    },pasteEditor,info);
+    return prevented;
+  }
+  assert.equal(originPasteEvent({file:sourceFile,editor:pasteEditor}),true);
+  assert.equal(originPaste,expectedEmbed);
+  originPaste=null;
+  assert.equal(originPasteEvent(undefined),false);
+  assert.equal(originPasteEvent({file:null,editor:pasteEditor}),false);
+  assert.equal(originPasteEvent({file:sourceFile,editor:{}}),false);
+  assert.equal(originPasteEvent({file:{path:'other/image.png',extension:'png'},editor:pasteEditor}),false);
+  assert.equal(originPaste,null);
+  console.log('Originating editor context and stale/missing context checks passed.');
+
   plugin.settings.pasteYouTube = false;
   assert.equal(await simulateEditorTyping(url), url);
   // Automatic Wiki attachment rules must continue to work independently.
@@ -215,7 +277,7 @@ const app = {
   assert.equal(manual.text, expectedEmbed);
 
   let interception = false, inserted = false;
-  mockEvents['editor-paste']({
+  paste({
     defaultPrevented:false, preventDefault(){interception=true;},
     clipboardData:{files:[],getData:()=>url}
   }, {replaceSelection(){inserted=true;}});

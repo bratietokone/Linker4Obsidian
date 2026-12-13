@@ -84,4 +84,39 @@ describe('Linker: controlled paste events with fixture data', () => {
 
     expect(result).toEqual({ prevented: false, fixture: VIDEO, content: '' });
   });
+  it('uses the editor-paste origin instead of the active split pane', async () => {
+    const result = await run(async ({ app, obsidianModule, url }) => {
+      const plugin = app.plugins.plugins.linker;
+      plugin.settings.automaticWiki = false;
+      plugin.settings.automaticYouTube = true;
+      plugin.settings.pasteYouTube = true;
+      await plugin.saveSettings();
+      const firstFile = await app.vault.create('e2e-origin-first.md', '');
+      const secondFile = await app.vault.create('e2e-origin-second.md', 'unchanged');
+      const first = app.workspace.getLeaf(false);
+      await first.openFile(firstFile);
+      const second = app.workspace.getLeaf('split');
+      try {
+        await second.openFile(secondFile);
+        app.workspace.setActiveLeaf(second, {focus:true});
+        const origin = first.view;
+        const active = second.view;
+        if (!(origin instanceof obsidianModule.MarkdownView) ||
+            !(active instanceof obsidianModule.MarkdownView)) throw new Error('Expected two Markdown editors');
+        const fixture = new DataTransfer();
+        fixture.setData('text/plain', url);
+        const event = new ClipboardEvent('paste', {clipboardData:fixture,cancelable:true,bubbles:true});
+        const activePath = app.workspace.getActiveFile()?.path;
+        // A missing event origin must not intercept even if a Markdown file
+        // is active. The subsequent event has the actual originating view.
+        const noOrigin = new ClipboardEvent('paste', {clipboardData:fixture,cancelable:true});
+        app.workspace.trigger('editor-paste', noOrigin, origin.editor);
+        app.workspace.trigger('editor-paste', event, origin.editor, origin);
+        return {activePath, missingPrevented:noOrigin.defaultPrevented,
+          prevented:event.defaultPrevented, origin:origin.editor.getValue(), active:active.editor.getValue()};
+      } finally { second.detach(); }
+    }, {url:VIDEO});
+    expect(result).toEqual({activePath:'e2e-origin-second.md',missingPrevented:false,
+      prevented:true,origin:EMBED,active:'unchanged'});
+  });
 });

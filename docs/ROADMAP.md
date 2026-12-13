@@ -96,4 +96,9 @@ external links by immutable document identity; full rescans remain on text
 changes. CI 49170842113, benchmark and 25/25 desktop tests passed at
 c6e9342; cursor median at 10,000 lines fell from 19.576 to 0.074 ms.
 Second optimization remaps external ranges for narrowly defined neutral-line
-edits, otherwise rescans. CI, benchmark and desktop acceptance pending.
+edits, otherwise rescans. CI 49171278317 and 25/25 desktop tests passed at
+8043b70; neutral edit median at 10,000 lines fell to 0.199 ms.
+Final bounded optimization prepares extension overrides once per transform
+and avoids link matching on untouched lines. Full protection scan remains.
+CI, benchmark and desktop acceptance pending. Further optimization deferred
+unless practical usage justifies it; maintainer prioritizes simplicity.

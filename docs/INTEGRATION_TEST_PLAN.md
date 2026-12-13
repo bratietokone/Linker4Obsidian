@@ -95,3 +95,9 @@ CDP identifiers or raw desktop logs are retained here.
 - Revision c6e934263c331781cb5cfa39b4b1589b21a96936, CI 49170842113 passed.
 - Isolated Fedora desktop: 5/5 suites, 25/25 tests in 8.21 s.
 - Synthetic benchmark confirmed cursor-only speedup; see PERFORMANCE.md.
+
+## Neutral prose edit checkpoint (2026-12-13 UTC)
+
+- Revision 8043b70804e165f0e8fa2ca568d1c9b54b746bcf, CI 49171278317 passed.
+- Isolated Fedora desktop: 5/5 suites, 25/25 tests in 9.96 s.
+- Synthetic benchmark confirms neutral-edit remapping speedup; see PERFORMANCE.md.

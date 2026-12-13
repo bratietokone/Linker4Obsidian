@@ -1,5 +1,5 @@
 import type { LinkerSettings } from '../settings/model';
-import { linkBehavior, type LinkContext } from '../wiki-links/rules';
+import { createLinkClassifier, type LinkContext } from '../wiki-links/rules';
 import { youtubeEmbed } from '../youtube/embed';
 import { scanMarkdownLine } from '../markdown/protectedLine';
 import { scanMarkdownDocument } from '../markdown/protectedDocument';
@@ -16,11 +16,15 @@ export function transformText(
   text: string, sourcePath: string, app: LinkContext, settings: LinkerSettings,
   touched?: Touched, only?: 'wiki' | 'youtube'
 ): TransformResult {
+  const classify = only !== 'youtube' && settings.automaticWiki
+    ? createLinkClassifier(sourcePath, app, settings) : undefined;
   let changes = 0;
   const textEdits: TextEdit[] = [];
   let result = '';
   for (const { source, line, from: pos, masked, block, hasComment } of scanMarkdownDocument(text)) {
-    if (block || hasComment) {
+    // Protection still scans the entire note. Unaffected lines need no
+    // link matching. Include the end boundary for a typed URL delimiter.
+    if (block || hasComment || !intersects({ from: pos, to: pos + line.length }, touched, true)) {
       result += source;
       continue;
     }
@@ -28,7 +32,7 @@ export function transformText(
 
     let next = line;
     const lineEdits: TextEdit[] = [];
-    if (only !== 'youtube' && settings.automaticWiki) {
+    if (classify) {
       const wiki = /(!?)\[\[([^\]\r\n]+)\]\]/g;
       const edits: { start: number; end: number; replacement: string }[] = [];
       for (const match of line.matchAll(wiki)) {
@@ -38,7 +42,7 @@ export function transformText(
           !intersects({ from: pos + start, to: pos + end }, touched)) continue;
         // external: is a separate link namespace, never an attachment.
         if (match[2].startsWith('external:')) continue;
-        const desired = linkBehavior(match[2], sourcePath, app, settings);
+        const desired = classify(match[2]);
         // An explicit embed was a deliberate user choice: do not undo it.
         if (match[1] === '!' && desired === 'link') continue;
         const replacement = `${desired === 'embed' ? '!' : ''}[[${match[2]}]]`;

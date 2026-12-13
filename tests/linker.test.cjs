@@ -45,6 +45,28 @@ const tests = [
     const result = isolated.exports.transformText('[[x.png]]', 'fixture.md', app, defaults);
     assert.deepEqual(result, {text:'![[x.png]]',changes:1,edits:[{from:0,to:0,insert:'!'}]});
   },
+  // Extension overrides are prepared for each call and retain precedence.
+  () => {
+    const s = {...defaults, additionalEmbedExtensions:' .RAW, .pdf; raw ',
+      additionalLinkExtensions:'PDF; .XYZ'};
+    const input = '[[a.raw]] [[b.PDF]] [[c.xyz]] [[pic]]';
+    eq(input, '![[a.raw]] [[b.PDF]] [[c.xyz]] ![[pic]]', s);
+    s.additionalEmbedExtensions = 'xyz';
+    s.additionalLinkExtensions = 'raw';
+    eq(input, '[[a.raw]] ![[b.PDF]] ![[c.xyz]] ![[pic]]', s);
+  },
+  () => {
+    const url = 'https://youtu.be/dQw4w9WgXcQ';
+    const input = '[[old.png]]\n'+url+'\n[[other.pdf]]';
+    const delimiter = input.indexOf(url)+url.length;
+    eq(input, '[[old.png]]\n![](https://www.youtube.com/watch?v=dQw4w9WgXcQ)\n[[other.pdf]]',
+      defaults, {from:delimiter,to:delimiter+1});
+  },
+  () => {
+    const input = '%%\n[[a.png]]\n%%\n[[b.png]]';
+    const from = input.indexOf('[[a');
+    eq(input,input,defaults,{from,to:from+9});
+  },
   // Exact ranges and exact edit coordinates, including adjacent delimiters.
   () => eq('[[a.png]] [[old.png]] [[b.pdf]]', '![[a.png]] [[old.png]] ![[b.pdf]]', defaults,
     [{from:2,to:7},{from:24,to:29}]),

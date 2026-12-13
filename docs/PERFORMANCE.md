@@ -95,4 +95,34 @@ state transitions for fences, frontmatter, quotes, lists, comments and
 inline code. No new parser or dependency. Differential regression checks
 compare mapped decorations with fresh full scans. This intentionally does
 not accelerate edits within links, Markdown formatting or arbitrary prose.
-Repeat the benchmark and desktop suite; no measured gain yet.
+### Measured result — 8043b70 (CI 49171278317)
+
+Same VM, Node and fixtures. Cells are p50 / p95 in milliseconds.
+
+| Operation | 100 lines | 1,000 lines | 5,000 lines | 10,000 lines |
+| --- | ---: | ---: | ---: | ---: |
+| convert_full | 0.415 / 0.600 | 2.991 / 3.434 | 14.943 / 20.784 | 31.275 / 34.150 |
+| convert_touched | 0.199 / 0.284 | 1.611 / 1.766 | 8.091 / 9.092 | 16.868 / 19.059 |
+| scan_external | 0.241 / 0.374 | 1.943 / 3.735 | 9.464 / 10.316 | 19.979 / 21.737 |
+| decoration_cursor | 0.009 / 0.112 | 0.040 / 0.071 | 0.054 / 0.083 | 0.090 / 0.131 |
+| decoration_doc_edit | 0.038 / 0.140 | 0.105 / 0.149 | 0.083 / 0.113 | 0.199 / 0.364 |
+
+Synthetic vault: 32.149 / 33.357 ms. Isolated desktop: 5/5 suites,
+25/25 tests in 9.96 s. The neutral edit median at 10,000 lines improved
+from 19.571 to 0.199 ms; p95 from 20.440 to 0.364 ms. These timings do not
+represent arbitrary edits or total UI latency. Unrelated timings vary
+between runs.
+
+## Optimization 3 — bounded transformation work
+
+Prepare extension override sets once per transformation rather than per
+link. Skip link matching on lines outside the touched ranges, retaining
+the full Markdown protection scan and the URL delimiter end boundary.
+No long-lived settings cache; metadata resolution stays live. Added
+regression checks for changed settings, override precedence, delimiters
+and protected regions. Repeat CI, benchmark and desktop suite.
+
+Maintainer direction: optimize in reasonable bounds, prioritize clarity
+and correctness, and avoid a new incremental parser, complex caching or
+parallel processing without evidence of actual need. Further performance
+work is deferred unless practical usage identifies a problem.

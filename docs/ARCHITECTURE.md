@@ -6,7 +6,8 @@ without changing link rules, UI, persisted settings or command behavior.
 
 | Module | Responsibility |
 | --- | --- |
-| main.ts | Plugin lifecycle, command registration, manual conversion and editor orchestration |
+| main.ts | Plugin lifecycle, external command registration and editor orchestration |
+| conversion/controller.ts | Manual command registration, preview locks, confirmed note/vault writes |
 | settings/model.ts | Persisted settings validation and types |
 | settings/tab.ts | Native settings UI, narrow host interface |
 | locales/translate.ts | UI locale resolution and interpolation |
@@ -24,7 +25,6 @@ without changing link rules, UI, persisted settings or command behavior.
 Dependency direction: UI/orchestration calls transformation and path rules,
 not the reverse. The transformation bundle requires no runtime Obsidian,
 Electron or CodeMirror imports; unit tests exercise it independently.
-No new dependencies. Remaining work includes extracting conversion
-orchestration and editor listeners, resolving the originating editor
+No new dependencies. Remaining work includes extracting editor listeners, resolving the originating editor
 (A06), reviewing popout event handling, performance measurements and
 desktop acceptance. No claim of complete Markdown coverage.

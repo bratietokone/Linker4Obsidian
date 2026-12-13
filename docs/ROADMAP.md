@@ -55,3 +55,8 @@ zero findings in both npm audits). The next candidate extracts Wiki and
 YouTube rules, transformation, translation, settings UI and confirmation UI
 without changing their behavior. See [module boundaries](ARCHITECTURE.md).
 Desktop acceptance remains outstanding.
+
+The manual conversion controller is now extracted as a separate module.
+The preceding module extraction passed combined CI at b7dbd69 (123 unit
+cases). The controller move retains the existing command and guard logic;
+its CI and desktop acceptance are pending.

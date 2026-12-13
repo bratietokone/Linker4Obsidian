@@ -2,8 +2,8 @@
 
 These are **real Obsidian** smoke tests, not Obsidian API mocks.
 They cover PR #14's core interactions: Linker activation, native YouTube
-settings, Wiki-link conversion, automatic/manual YouTube behavior, and
-external-link enable/disable UI.
+settings, Wiki-link conversion, automatic/manual YouTube behavior, actual
+workspace paste events, trusted keyboard entry and external-link rendering.
 
 ## Requirements
 
@@ -18,12 +18,14 @@ external-link enable/disable UI.
 From the root of your Linker checkout:
 
     npm ci --no-audit --no-fund
+    npm run test:e2e:setup    # once, and after E2E dependency updates
     npm run test:e2e
 
-The E2E command builds the current checkout, stages main.js and manifest.json
-in tests/e2e/dist/build/, installs E2E-only dev dependencies in
-tests/e2e/node_modules/, and runs Vitest against a **temporary vault and
-temporary Obsidian user profile**.
+The setup command installs E2E-only dev dependencies in tests/e2e/node_modules/.
+The normal E2E command builds the current checkout, stages main.js and
+manifest.json in tests/e2e/dist/build/, checks that the dependencies are
+already present at their required versions **without contacting npm**, and
+runs Vitest against a **temporary vault and temporary Obsidian user profile**.
 
 Your regular ~/.config/obsidian, current vaults, and installed plugins are not
 the test targets. The library starts a separate CDP-controlled Obsidian
@@ -41,16 +43,19 @@ command -v obsidian; do not point the suite at your everyday Obsidian session.
 
 ## Scope / limitations
 
-- These checks exercise the actual Obsidian renderer and editor APIs.
-  They do not yet simulate OS-level keyboard shortcuts or the system clipboard.
+- These checks exercise the actual Obsidian renderer and editor APIs,
+  including trusted keyboard text entry and a synthetic Obsidian workspace paste
+  event. They do **not** overwrite the system clipboard or yet cover an actual
+  operating-system Ctrl+V shortcut.
 - They do not open external files in a system application: those safety cases
   remain in tests/external-links.test.cjs and require a separate native test.
-- Telegram Sync's vault.create/vault.modify case is tracked in issue #15.
-  The E2E test is marked TODO until background processing is implemented.
+- Telegram Sync integration is out of scope here; issue #15 will be discussed
+  separately before its implementation and dedicated integration tests.
 - E2E is **opt-in and local**. GitHub Actions still runs the fast unit and
   mocked integration tests but does not open Obsidian on shared runners.
-- This is a first version: the new E2E suite cannot be validated until it is
-  executed on Fedora with a desktop Obsidian installation.
+- The original seven E2E cases have passed locally on Fedora with a test-only
+  AppImage (2026-12-13). Newer cases need another local run before being
+  considered verified.
 
 Run existing fast tests separately:
 
@@ -58,5 +63,6 @@ Run existing fast tests separately:
 
 The E2E dependency install is intentionally isolated from the root
 package-lock.json and GitHub CI so it does not change publishing dependencies.
-Dependencies in tests/e2e/package.json are pinned; the nested install uses
---no-package-lock. A tested lockfile can be committed after the first Fedora run.
+Dependencies in tests/e2e/package.json are pinned; initial setup uses
+--no-package-lock. A reproducible nested lockfile can be added later. Running
+npm run test:e2e no longer updates or reinstalls dependencies.

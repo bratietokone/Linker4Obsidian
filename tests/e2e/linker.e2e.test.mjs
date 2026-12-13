@@ -184,7 +184,160 @@ describe('Linker in a real Obsidian (isolated vault)', () => {
     expect(result).toEqual({ off: false, on: true });
   });
 
-  // Issue #15: after implementing background event handling, enable a
-  // regression test for vault.create/vault.modify (Telegram Sync scenario).
-  it.todo('converts newly written links from other plugins without editor events (#15)');
+  it('handles a paste through Obsidian workspace events with a real editor', async () => {
+    const result = await run(async ({ app, obsidianModule, url }) => {
+      const plugin = app.plugins.plugins.linker;
+      plugin.settings.automaticWiki = false;
+      plugin.settings.automaticYouTube = true;
+      plugin.settings.pasteYouTube = true;
+      await plugin.saveSettings();
+
+      const file = await app.vault.create('e2e-paste-event.md', '');
+      await app.workspace.getLeaf(false).openFile(file);
+      const view = app.workspace.getActiveViewOfType(obsidianModule.MarkdownView);
+      if (!view) throw new Error('No active Markdown editor');
+      view.editor.focus();
+
+      const transfer = new DataTransfer();
+      transfer.setData('text/plain', url);
+      const event = new ClipboardEvent('paste', { clipboardData: transfer, cancelable: true, bubbles: true });
+      // Exercise Linker's actual registered Obsidian paste handler, not a mock
+      // or a system clipboard. The OS-level shortcut is a separate concern.
+      app.workspace.trigger('editor-paste', event, view.editor, view);
+      return { prevented: event.defaultPrevented, content: view.editor.getValue() };
+    }, { url: VIDEO });
+    expect(result).toEqual({ prevented: true, content: EMBED });
+  });
+
+  it('does not intercept a YouTube paste inside a fenced code block', async () => {
+    const result = await run(async ({ app, obsidianModule, url }) => {
+      const plugin = app.plugins.plugins.linker;
+      plugin.settings.automaticYouTube = true;
+      plugin.settings.pasteYouTube = true;
+      await plugin.saveSettings();
+
+      const file = await app.vault.create('e2e-paste-code.md', '');
+      await app.workspace.getLeaf(false).openFile(file);
+      const view = app.workspace.getActiveViewOfType(obsidianModule.MarkdownView);
+      if (!view) throw new Error('No active Markdown editor');
+      view.editor.setValue('```\n\n```');
+      view.editor.setCursor({ line: 1, ch: 0 });
+      view.editor.focus();
+
+      const transfer = new DataTransfer();
+      transfer.setData('text/plain', url);
+      const event = new ClipboardEvent('paste', { clipboardData: transfer, cancelable: true, bubbles: true });
+      app.workspace.trigger('editor-paste', event, view.editor, view);
+      return { prevented: event.defaultPrevented, content: view.editor.getValue() };
+    }, { url: VIDEO });
+    expect(result).toEqual({ prevented: false, content: '```\n\n```' });
+  });
+
+  it('completes a YouTube URL typed through trusted keyboard events', async () => {
+    const content = await run(async ({ app, lib: { typeIntoEditor, pressKey, waitUntil }, obsidianModule, url, embed }) => {
+      const plugin = app.plugins.plugins.linker;
+      plugin.settings.automaticWiki = false;
+      plugin.settings.automaticYouTube = true;
+      plugin.settings.pasteYouTube = true;
+      await plugin.saveSettings();
+
+      const file = await app.vault.create('e2e-trusted-typing.md', '');
+      await app.workspace.getLeaf(false).openFile(file);
+      const view = app.workspace.getActiveViewOfType(obsidianModule.MarkdownView);
+      if (!view) throw new Error('No active Markdown editor');
+      await typeIntoEditor({ editor: view.editor, text: url });
+      const unfinished = view.editor.getValue();
+      if (unfinished !== url) throw new Error('Unfinished URL was transformed during typing');
+      await pressKey({ key: ' ' });
+      await waitUntil({
+        message: 'Linker did not embed the YouTube URL after typing a separator',
+        predicate: () => view.editor.getValue().trim() === embed
+      });
+      return view.editor.getValue().trim();
+    }, { url: VIDEO, embed: EMBED });
+    expect(content).toBe(EMBED);
+  });
+
+  it('does not convert YouTube via command when the master switch is off', async () => {
+    const result = await run(async ({ app, obsidianModule, url }) => {
+      const plugin = app.plugins.plugins.linker;
+      plugin.settings.automaticWiki = false;
+      plugin.settings.automaticYouTube = false;
+      plugin.settings.pasteYouTube = true;
+      await plugin.saveSettings();
+      const file = await app.vault.create('e2e-youtube-master-off.md', '');
+      await app.workspace.getLeaf(false).openFile(file);
+      const view = app.workspace.getActiveViewOfType(obsidianModule.MarkdownView);
+      if (!view) throw new Error('No active Markdown editor');
+      view.editor.setValue(url);
+      view.editor.focus();
+      const modalCount = document.querySelectorAll('.modal').length;
+      const invoked = app.commands.executeCommandById('linker:convert-current-note');
+      return {
+        invoked,
+        content: view.editor.getValue(),
+        previewOpened: document.querySelectorAll('.modal').length > modalCount
+      };
+    }, { url: VIDEO });
+    expect(result).toEqual({ invoked: true, content: VIDEO, previewOpened: false });
+  });
+
+  it('cancels the manual conversion without changing a note', async () => {
+    const result = await run(async ({ app, obsidianModule, url }) => {
+      const plugin = app.plugins.plugins.linker;
+      plugin.settings.language = 'en';
+      plugin.settings.automaticWiki = false;
+      plugin.settings.automaticYouTube = true;
+      plugin.settings.pasteYouTube = false;
+      await plugin.saveSettings();
+      const file = await app.vault.create('e2e-manual-cancel.md', '');
+      await app.workspace.getLeaf(false).openFile(file);
+      const view = app.workspace.getActiveViewOfType(obsidianModule.MarkdownView);
+      if (!view) throw new Error('No active Markdown editor');
+      view.editor.setValue(url);
+      view.editor.focus();
+      const invoked = app.commands.executeCommandById('linker:convert-current-note');
+      const buttons = [...document.querySelectorAll('.modal button')];
+      const cancel = buttons.find(button => button.textContent?.trim() === 'Cancel');
+      if (!cancel) throw new Error('Preview Cancel button not found');
+      cancel.click();
+      return { invoked, content: view.editor.getValue() };
+    }, { url: VIDEO });
+    expect(result).toEqual({ invoked: true, content: VIDEO });
+  });
+
+  it('refreshes external-link widgets when their master switch changes', async () => {
+    const result = await run(async ({ app, lib: { waitUntil }, obsidianModule }) => {
+      const plugin = app.plugins.plugins.linker;
+      plugin.settings.automaticWiki = false;
+      plugin.settings.automaticYouTube = false;
+      plugin.settings.externalEnabled = true;
+      await plugin.saveSettings();
+
+      const file = await app.vault.create('e2e-external-widgets.md', '');
+      await app.workspace.getLeaf(false).openFile(file);
+      const view = app.workspace.getActiveViewOfType(obsidianModule.MarkdownView);
+      if (!view) throw new Error('No active Markdown editor');
+      view.editor.setValue('[[external:/tmp/linker-e2e-report.pdf|Local report]]\n\nOther text');
+      view.editor.setCursor({ line: 2, ch: 5 });
+      view.editor.focus();
+
+      const hasWidget = () => Boolean(view.containerEl.querySelector('[role="link"][title="external:/tmp/linker-e2e-report.pdf"]'));
+      await waitUntil({ message: 'External-link widget was not rendered', predicate: hasWidget });
+      const before = hasWidget();
+      plugin.settings.externalEnabled = false;
+      plugin.refreshExternalLinkViews();
+      await waitUntil({
+        message: 'External-link widget stayed active after disabling the setting',
+        predicate: () => !hasWidget()
+      });
+      const off = hasWidget();
+      plugin.settings.externalEnabled = true;
+      plugin.refreshExternalLinkViews();
+      await waitUntil({ message: 'External-link widget did not return after enabling', predicate: hasWidget });
+      const on = hasWidget();
+      return { before, off, on };
+    });
+    expect(result).toEqual({ before: true, off: false, on: true });
+  });
 });

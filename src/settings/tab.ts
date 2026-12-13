@@ -1,4 +1,4 @@
-import { App, Notice, PluginSettingTab, Setting } from 'obsidian';
+import { App, Notice, PluginSettingTab, Setting, type Plugin } from 'obsidian';
 import type { ExternalFormat, ExternalOpenMode } from '../external-links/paths';
 import type { LanguagePreference, TranslationKey } from '../locales';
 import { tr } from '../locales/translate';
@@ -14,7 +14,7 @@ interface SettingsHost {
 
 export class LinkerSettingTab extends PluginSettingTab {
   private activeSection: 'general' | 'external' = 'general';
-  constructor(app: App, private plugin: SettingsHost) { super(app, plugin); }
+  constructor(app: App, private plugin: Plugin & SettingsHost) { super(app, plugin); }
   display(): void {
     const { containerEl } = this;
     const t = (key: TranslationKey) => tr(this.plugin.settings, key);

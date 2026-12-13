@@ -43,6 +43,7 @@ class Plugin {
   registerEditorExtension(){}
   registerDomEvent(){}
   registerEvent(){}
+  register(){}
   addCommand(c){commands[c.id]=c;}
 }
 const original = Module._load;
@@ -60,7 +61,7 @@ Module._load=original;
 const plugin=new Linker();
 plugin.app={
   metadataCache:{getFirstLinkpathDest:()=>lookup},
-  workspace:{getLeavesOfType:()=>leaves,on:()=>({})},
+  workspace:{getLeavesOfType:()=>leaves,on:()=>({}),onLayoutReady:()=>{}},
   vault:{
     getMarkdownFiles:()=>files.slice(),
     getAbstractFileByPath:p=>files.find(f=>f.path===p)||null,

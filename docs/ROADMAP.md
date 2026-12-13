@@ -67,11 +67,15 @@ scenarios are still pending. See the integration acceptance record.
 The automatic editor conversion listeners and per-view reentrancy guard
 are now isolated in editor/automatic.ts. The registration order, live
 settings lookup, manual-conversion guard and transformation behavior are
-unchanged. CI and desktop acceptance of this move remain pending; A06
-(originating editor/file) is the next behavior change.
+unchanged. CI passed at 44468dc; the subsequent desktop run includes this move.
 
 A06 automatic editor source binding now uses Obsidian's public editorInfoField
 and paste event context. Missing or stale context is ignored, including file
 renames and editor replacement. Focused integration regressions and a split
-pane controlled-paste E2E scenario are added. CI and the 21-case desktop run
-are pending; separate-window reading-view handling remains open.
+pane controlled-paste E2E scenario are added. CI passed at 87076c1 (run 49168653969), and the remote isolated desktop
+run passed 21/21 cases in 15.15 s.
+
+A06/A12 Reading View event delegation now registers each workspace window,
+removes listeners on close/unload and recognizes foreign-window elements.
+Lifecycle integration cases and a real popout controlled-click scenario
+are added. CI and the 22-case desktop run remain pending.

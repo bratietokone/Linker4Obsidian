@@ -2,6 +2,7 @@ import { Editor, Plugin } from 'obsidian';
 import { createExternalLink, resolveExternalTarget, isExecutablePath, readExternalLinkFromWiki,
   getExternalEditorExtension, handleExternalAnchorClick, ExternalInsertModal, openExternalTarget, collectRenderableExternalLinks } from './externalLinks';
 import { pickLocalPath } from './externalPlatform';
+import { registerReadingViewClicks } from './external-links/reading-view';
 import { normalizeSettings, type LinkerSettings } from './settings/model';
 import { LinkerSettingTab } from './settings/tab';
 import { transformText, inInlineCode } from './conversion/transform';
@@ -25,10 +26,8 @@ export default class LinkerPlugin extends Plugin {
     const externalLinks = getExternalEditorExtension(() => this.settings, externalTranslate);
     this.registerEditorExtension(externalLinks.extension);
     this.refreshExternalLinks = externalLinks.refresh;
-    if (typeof document !== 'undefined') {
-      this.registerDomEvent(document, 'click', (event: MouseEvent) =>
-        handleExternalAnchorClick(event, this.settings, externalTranslate), true);
-    }
+    registerReadingViewClicks(this, event =>
+      handleExternalAnchorClick(event, this.settings, externalTranslate));
 
     this.addCommand({
       id: 'insert-external-file-link',
@@ -59,4 +58,4 @@ export default class LinkerPlugin extends Plugin {
 }
 
 /** Pure helpers exposed for automated regression tests. */
-export const __test = { normalizeSettings, transformText, youtubeEmbed, inInlineCode, resolvedLocale, localeFromLanguage, tr, createExternalLink, resolveExternalTarget, isExecutablePath, readExternalLinkFromWiki, openExternalTarget, collectRenderableExternalLinks, getExternalEditorExtension, handleExternalAnchorClick, pickLocalPath };
+export const __test = { normalizeSettings, transformText, youtubeEmbed, inInlineCode, resolvedLocale, localeFromLanguage, tr, createExternalLink, resolveExternalTarget, isExecutablePath, readExternalLinkFromWiki, openExternalTarget, collectRenderableExternalLinks, getExternalEditorExtension, handleExternalAnchorClick, registerReadingViewClicks, pickLocalPath };

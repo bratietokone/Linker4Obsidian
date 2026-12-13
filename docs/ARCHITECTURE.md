@@ -20,6 +20,7 @@ without changing link rules, UI, persisted settings or command behavior.
 | editor/automatic.ts | Automatic conversion listeners, live settings and per-editor reentrancy guards |
 | editor/changes.ts | Shared changed-range and edit types |
 | external-links/ | Local path validation and filesystem opening |
+| external-links/reading-view.ts | Per-window Reading View click delegation and cleanup |
 | externalLinks.ts | External link editor and modal integration |
 | externalPlatform.ts | Electron adapter |
 
@@ -29,5 +30,7 @@ Electron or CodeMirror imports; unit tests exercise it independently.
 No new dependencies. Automatic conversion now uses the public editorInfoField
 and editor-paste event context rather than a global active file. Deferred
 edits recheck the document, focus, file identity, captured path and editor.
-Remaining work includes native split/popout validation, external-link
-popout event handling, performance measurements and desktop acceptance. No claim of complete Markdown coverage.
+The controlled split-pane desktop scenario passed. Reading View click
+listeners now follow workspace window open/close and plugin unload, with
+cross-window element handling. Native popout validation and performance
+measurements remain pending. No claim of complete Markdown coverage.

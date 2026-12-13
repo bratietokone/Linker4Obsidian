@@ -434,6 +434,7 @@ const t = (key, params={}) => key + (params.path || '');
   try {
     const anchor = {getAttribute:(key)=> key === 'href' ? 'file:///tmp/report.pdf' : null};
     const target = new global.Element();
+    target.nodeType = 1;
     target.closest = (selector)=>selector === 'a' ? anchor : null;
     const event = {target,button:0,defaultPrevented:false,
       preventDefault(){throw Error('Should not intercept');},
@@ -442,6 +443,50 @@ const t = (key, params={}) => key + (params.path || '');
     config.externalEnabled=true;
     assert.equal(__test.handleExternalAnchorClick(event,config,t),false);
   } finally { global.Element = wasElement; }
+
+  // A foreign-window element must be recognized without a global
+  // Element constructor. No real shell launch: the fixture is missing.
+  const foreignTarget = {nodeType:1,closest:selector => selector==='a' ?
+    {getAttribute:key=>key==='href' ? __test.createExternalLink(path.join(base,'missing.pdf'),'x','markdown').match(/<([^>]+)>/)[1] : null} : {}};
+  let intercepted = 0;
+  assert.equal(__test.handleExternalAnchorClick({target:foreignTarget,button:0,defaultPrevented:false,
+    preventDefault(){intercepted++;},stopImmediatePropagation(){intercepted++;}},config,t),true);
+  assert.equal(intercepted,2);
+  assert.equal(__test.handleExternalAnchorClick({target:{nodeType:3},button:0,defaultPrevented:false},config,t),false);
+
+  // The registration lifecycle includes restored and newly opened windows.
+  function fakeWindow() {
+    const handlers = new Set();
+    const win = {document:{addEventListener(type,fn,capture){
+      assert.equal(type,'click');assert.equal(capture,true);assert.ok(!handlers.has(fn));handlers.add(fn);
+    },removeEventListener(type,fn,capture){
+      assert.equal(type,'click');assert.equal(capture,true);assert.ok(handlers.delete(fn));
+    }},handlers};
+    win.document.defaultView=win;
+    return win;
+  }
+  const mainWin=fakeWindow(), restored=fakeWindow(), opened=fakeWindow();
+  const events={}, disposals=[];
+  let ready;
+  const host={app:{workspace:{
+    containerEl:{ownerDocument:mainWin.document},
+    iterateAllLeaves:fn=>[mainWin,restored,restored].forEach(win=>fn({view:{containerEl:{ownerDocument:win.document}}})),
+    onLayoutReady:fn=>{ready=fn;},
+    on:(name,fn)=>{events[name]=fn;return name;}
+  }},registerEvent(){},register:fn=>disposals.push(fn)};
+  const listener=()=>{};
+  __test.registerReadingViewClicks(host,listener);
+  events['window-open']({},opened);
+  ready();
+  events['window-open']({},restored);
+  assert.deepEqual([mainWin,restored,opened].map(win=>win.handlers.size),[1,1,1]);
+  events['window-close']({},opened);
+  assert.equal(opened.handlers.size,0);
+  disposals.forEach(fn=>fn());
+  assert.deepEqual([mainWin,restored,opened].map(win=>win.handlers.size),[0,0,0]);
+  ready();
+  events['window-open']({},opened);
+  assert.deepEqual([mainWin,restored,opened].map(win=>win.handlers.size),[0,0,0]);
 
   // A native chooser may not exist; still preserve manual entry as a fallback.
   assert.equal(await __test.pickLocalPath('file'), null);

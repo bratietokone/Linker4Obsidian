@@ -37,7 +37,7 @@ Check the E2E README for harness preparation and exact smoke command.
 1. Clean root npm ci, build, typecheck, lint, test and validate.
 2. npm run test:e2e:setup; npm run test:e2e:check; audit both lockfiles.
 3. Run the Cheerio smoke check documented in tests/e2e/README.md.
-4. OBSIDIAN_E2E_VISIBLE=1 npm run test:e2e; record 20/20 or investigate.
+4. OBSIDIAN_E2E_VISIBLE=1 npm run test:e2e; record all current cases or investigate.
 5. Exercise actual clipboard only with synthetic contents and isolation;
    test native file picker/open/reveal using benign fixture files.
 6. Verify Markdown protected cases, normal conversions, multiple selections,
@@ -70,3 +70,12 @@ reported in the acceptance record. Native clipboard, picker and shell
 opening, new bulk/stale-plan and selection/undo scenarios, popouts and
 other operating systems remain to be tested. No personal paths, usernames,
 CDP identifiers or raw desktop logs are retained here.
+
+## Originating-editor checkpoint (2026-12-13)
+
+- Revision 87076c128d983f855134d24cb2caacbb394301fe, CI 49168653969 passed.
+- SSH-launched isolated Fedora VM: 5/5 suites, 21/21 E2E tests, 15.15 s.
+  This includes the new controlled split-pane paste scenario. No system
+  clipboard access or actual native shell launch was tested.
+- Popout Reading View handling is implemented after this checkpoint;
+  its additional desktop test remains pending.

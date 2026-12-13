@@ -185,8 +185,10 @@ export function getExternalEditorExtension(config: () => ExternalConfig, t: Tran
 /** Intercepts only clearly identified external links; internal vault links are untouched. */
 export function handleExternalAnchorClick(event: MouseEvent, config: ExternalConfig, t: Translate): boolean {
   if (!config.externalEnabled || event.defaultPrevented || event.button !== 0) return false;
-  const element = event.target;
-  if (!(element instanceof Element)) return false;
+  // DOM constructors belong to their window. A popout's Element is not
+  // necessarily an instance of the main window's Element constructor.
+  const element = event.target as Element | null;
+  if (!element || element.nodeType !== 1 || typeof element.closest !== 'function') return false;
   if (!element.closest('.markdown-preview-view')) return false;
   const anchor = element.closest('a');
   if (!anchor) return false;

@@ -38,6 +38,7 @@ class MockPlugin {
   registerEditorExtension(handler) { if (typeof handler === 'function') updateCallback = handler; }
   registerDomEvent() {}
   registerEvent() {}
+  register() {}
   addCommand(command) { commands[command.id] = command; }
 }
 class MockMarkdownView {}
@@ -73,6 +74,7 @@ const app = {
   workspace: {
     getActiveFile: () => activeFile,
     getLeavesOfType: () => [],
+    onLayoutReady: () => {},
     on: (event, listener) => { mockEvents[event] = listener; return {event}; }
   },
   vault: { getMarkdownFiles: () => [] }

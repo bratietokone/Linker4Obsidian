@@ -73,6 +73,8 @@ jobs:
       - run: npm run lint
       - run: npm run build
       - run: npm test
+      - name: Validate E2E dependency lock (no install scripts or GUI)
+        run: npm --prefix tests/e2e ci --dry-run --ignore-scripts --include=dev --include=optional --no-audit --no-fund
       - name: Check optional Fedora E2E harness syntax and staging (no GUI)
         run: npm run test:e2e:check
       - name: Verify deterministic build output

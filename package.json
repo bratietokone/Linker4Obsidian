@@ -10,7 +10,7 @@
     "validate": "node scripts/validate-manifest.cjs",
     "lint": "eslint .",
     "test:e2e": "npm run build && node scripts/prepare-e2e.cjs && node scripts/check-e2e-dependencies.cjs && npm --prefix tests/e2e test",
-    "test:e2e:check": "node --check scripts/prepare-e2e.cjs && node --check scripts/check-e2e-dependencies.cjs && node --check tests/e2e/vitest.config.mjs && node --check tests/e2e/linker.e2e.test.mjs && node scripts/prepare-e2e.cjs",
+    "test:e2e:check": "node --check scripts/prepare-e2e.cjs && node --check scripts/check-e2e-dependencies.cjs && node --check scripts/check-e2e-tests.cjs && node --check tests/e2e/vitest.config.mjs && node scripts/check-e2e-tests.cjs && node scripts/prepare-e2e.cjs",
     "test:e2e:setup": "npm --prefix tests/e2e install --no-package-lock --no-audit --no-fund"
   },
   "devDependencies": {

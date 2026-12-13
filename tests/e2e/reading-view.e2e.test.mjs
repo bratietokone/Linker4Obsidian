@@ -1,0 +1,52 @@
+import { describe, expect, it } from 'vitest';
+import { evalInObsidian } from 'obsidian-integration-testing';
+import { getTemporaryVault } from 'obsidian-integration-testing/vitest-global-setup-plugin';
+
+describe('Linker external links in Reading View', () => {
+  const vault = getTemporaryVault();
+  const run = (callback, input = {}) => evalInObsidian({
+    vaultPath: vault.path, callback, input
+  });
+
+  it('intercepts a file link click and reports a missing file safely', async () => {
+    const result = await run(async ({ app, obsidianModule, lib: { clickElement, waitUntil } }) => {
+      const plugin = app.plugins.plugins.linker;
+      plugin.settings.language = 'en';
+      plugin.settings.externalEnabled = true;
+      await plugin.saveSettings();
+
+      // A deliberately nonexistent target under the *disposable* vault
+      // guarantees that no external desktop application is launched.
+      const base = app.vault.adapter.getBasePath();
+      const missing = base + '/__linker_e2e_missing_directory__/report.pdf';
+      const url = 'file://' + missing;
+      const file = await app.vault.create('e2e-reading-external.md',
+        '[Missing report](<' + url + '>)');
+      await app.workspace.getLeaf(false).openFile(file);
+      const view = app.workspace.getActiveViewOfType(obsidianModule.MarkdownView);
+      if (!view) throw new Error('No Markdown view');
+      await view.setMode('preview');
+
+      await waitUntil({
+        message: 'The file link was not rendered in Reading View',
+        predicate: () => Boolean(view.containerEl.querySelector('.markdown-preview-view a'))
+      });
+      const anchor = [...view.containerEl.querySelectorAll('.markdown-preview-view a')]
+        .find(element => (element.getAttribute('href') || element.getAttribute('data-href') || '')
+          .startsWith('file://'));
+      if (!anchor) throw new Error('Reading View did not preserve the file URL');
+      await clickElement({ element: anchor });
+      await waitUntil({
+        message: 'No missing-file notification after the external link click',
+        predicate: () => [...document.querySelectorAll('.notice')]
+          .some(notice => notice.textContent?.includes(missing))
+      });
+      return { rendered: true, warned: true, currentFile: view.file?.path };
+    });
+    expect(result).toEqual({
+      rendered: true,
+      warned: true,
+      currentFile: 'e2e-reading-external.md'
+    });
+  });
+});

@@ -35,3 +35,9 @@ listeners now follow workspace window open/close and plugin unload, with
 cross-window element handling. The controlled popout desktop scenario passed. Native shell launch and
 performance measurements remain pending. Automatic updates ignore history
 replay, and multi-selection paste is delegated to the editor. No claim of complete Markdown coverage.
+
+External-link decoration parsing is cached by immutable CodeMirror Text
+identity in a weak map local to the extension. Selection-only transactions
+reuse parsed ranges; changed documents are scanned in full to retain
+Markdown block/comment protection. Decoration generation remains separate
+from parsing and uses the current cursor and live settings.

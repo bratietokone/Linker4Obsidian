@@ -6,7 +6,7 @@ import { openExternalTarget, type Translate } from './external-links/open';
 export { createExternalLink, resolveExternalTarget, isExternalWikiTarget, readExternalLinkFromWiki, isExecutablePath, type ExternalFormat, type ExternalOpenMode, type ExternalKind, type ExternalConfig } from './external-links/paths';
 export { openExternalTarget } from './external-links/open';
 import { Decoration, DecorationSet, EditorView, ViewPlugin, WidgetType } from '@codemirror/view';
-import { EditorState, StateEffect, StateField, type Range } from '@codemirror/state';
+import { EditorState, StateEffect, StateField, type Range, type Text } from '@codemirror/state';
 import * as path from 'node:path';
 /** Dialog always permits entering a path, even if the native picker is unavailable. */
 export class ExternalInsertModal extends Modal {
@@ -120,6 +120,9 @@ export function getExternalEditorExtension(config: () => ExternalConfig, t: Tran
   // other Obsidian live-preview widgets can overlap these same links. A
   // state-level provider lets CodeMirror reconcile all replacements together.
   const refreshEffect = StateEffect.define<void>();
+  // CodeMirror documents are immutable. Reuse parsed ranges while the
+  // document identity is unchanged, without retaining obsolete documents.
+  const parsedLinks = new WeakMap<Text, ExternalMatch[]>();
 
   class ExternalLinkWidget extends WidgetType {
     constructor(private target: string, private label: string) { super(); }
@@ -142,11 +145,17 @@ export function getExternalEditorExtension(config: () => ExternalConfig, t: Tran
 
   const build = (state: EditorState): DecorationSet => {
     if (!config().externalEnabled) return Decoration.none;
-    const source = state.doc.toString();
-    if (!source.includes('external:') && !source.includes('file:///')) return Decoration.none;
+    let links = parsedLinks.get(state.doc);
+    if (!links) {
+      const source = state.doc.toString();
+      links = source.includes('external:') || source.includes('file:///')
+        ? collectRenderableExternalLinks(source) : [];
+      parsedLinks.set(state.doc, links);
+    }
+    if (!links.length) return Decoration.none;
     const cursor = state.selection.main.head;
     const decorations: Range<Decoration>[] = [];
-    for (const link of collectRenderableExternalLinks(source)) {
+    for (const link of links) {
       // Preserve direct editing when the caret enters a rendered link.
       if (cursor >= link.from - 1 && cursor <= link.to + 1) continue;
       decorations.push(Decoration.replace({

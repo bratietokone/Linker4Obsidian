@@ -428,6 +428,45 @@ const t = (key, params={}) => key + (params.path || '');
   controller.refresh();
   assert.equal(view.dispatchCount, 2);
 
+  // A09: cursor-only transactions reuse the parsed document, but a text
+  // change (including a fence before a link) must invalidate all ranges.
+  const cacheSource = 'Intro\n[[external:/tmp/cache.pdf|Cache]]\nEnd';
+  const cacheController = __test.getExternalEditorExtension(() => config, t);
+  const cacheField = cacheController.extension[0];
+  let cacheState = EditorState.create({doc:cacheSource,extensions:[cacheField]});
+  assert.equal(cacheState.field(cacheField).length,1);
+  const originalDoc = cacheState.doc;
+  const originalToString = originalDoc.toString;
+  let serializations = 0;
+  Object.defineProperty(originalDoc,'toString',{configurable:true,value:function(){
+    serializations++; return originalToString.call(this);
+  }});
+  try {
+    cacheState = cacheState.update({selection:{anchor:cacheSource.indexOf('external:')+2}}).state;
+    assert.equal(cacheState.doc,originalDoc);
+    assert.deepEqual(cacheState.field(cacheField),[]);
+    cacheState = cacheState.update({selection:{anchor:0}}).state;
+    assert.equal(cacheState.field(cacheField).length,1);
+    assert.equal(serializations,0,'Cursor movement must not rescan or serialize unchanged text');
+  } finally { delete originalDoc.toString; }
+  cacheState = cacheState.update({changes:{from:0,insert:'~~~md\n'}}).state;
+  assert.deepEqual(cacheState.field(cacheField),[],'New opening fence must hide cached link');
+  cacheState = cacheState.update({changes:{from:0,to:6}}).state;
+  assert.equal(cacheState.field(cacheField).length,1);
+  const prefix = 'New paragraph\n';
+  cacheState = cacheState.update({changes:{from:0,insert:prefix}}).state;
+  assert.equal(cacheState.field(cacheField)[0].from,prefix.length+cacheSource.indexOf('[['));
+  // A separately opened document cannot inherit another document's ranges.
+  const another = EditorState.create({doc:'No links',extensions:[cacheField]});
+  assert.deepEqual(another.field(cacheField),[]);
+  // Disabled-state edits must also be recognized when re-enabled.
+  config.externalEnabled=false;
+  cacheState=cacheState.update({changes:{from:0,to:cacheState.doc.length,insert:'No links'}}).state;
+  assert.deepEqual(cacheState.field(cacheField),[]);
+  config.externalEnabled=true;
+  cacheState=cacheState.update({selection:{anchor:1}}).state;
+  assert.deepEqual(cacheState.field(cacheField),[]);
+
   // Reading View-only delegation: never intercept an unrelated sidebar link.
   const wasElement = global.Element;
   global.Element = class {};

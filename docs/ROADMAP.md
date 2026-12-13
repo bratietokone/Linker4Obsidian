@@ -90,5 +90,7 @@ multi-selection paste. CI passed at 9afc448 (run 49170162665); remote desktop
 acceptance passed 25/25 cases in 8.37 s.
 
 A09/A10: added an opt-in synthetic performance benchmark and documented
-its workload and limitations. Collect the baseline on the isolated VM
-before changing performance-sensitive runtime code.
+its workload and limitations. Baseline collected at 421930b: see
+[performance results](PERFORMANCE.md). First optimization caches parsed
+external links by immutable document identity; full rescans remain on text
+changes. CI, repeated benchmark and desktop acceptance are pending.

@@ -38,6 +38,7 @@ replay, and multi-selection paste is delegated to the editor. No claim of comple
 
 External-link decoration parsing is cached by immutable CodeMirror Text
 identity in a weak map local to the extension. Selection-only transactions
-reuse parsed ranges; changed documents are scanned in full to retain
-Markdown block/comment protection. Decoration generation remains separate
+reuse parsed ranges; changed documents use full scans except for a conservative neutral-line
+edit fast path that maps existing ranges through the transaction. This
+retains Markdown block/comment protection. Decoration generation remains separate
 from parsing and uses the current cursor and live settings.

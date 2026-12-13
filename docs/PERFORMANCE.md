@@ -65,4 +65,34 @@ are cached too. Decorations still rebuild using the current main cursor;
 this is not incremental Markdown parsing or viewport virtualization.
 Regression tests cover unchanged-document reuse, cursor visibility,
 fence changes, shifted offsets, separate documents and disabled-state edits.
-Repeat the identical benchmark and 25 desktop cases before claiming a gain.
+The identical benchmark and all 25 desktop cases passed on c6e9342.
+
+### Measured result — c6e9342 (CI 49170842113)
+
+Same VM, Node and fixtures. Cells are p50 / p95 in milliseconds.
+
+| Operation | 100 lines | 1,000 lines | 5,000 lines | 10,000 lines |
+| --- | ---: | ---: | ---: | ---: |
+| convert_full | 0.386 / 0.829 | 3.203 / 4.352 | 13.205 / 13.636 | 28.932 / 32.231 |
+| convert_touched | 0.189 / 0.229 | 1.567 / 2.047 | 7.815 / 8.319 | 15.871 / 16.215 |
+| scan_external | 0.224 / 0.371 | 1.946 / 2.097 | 8.935 / 9.701 | 18.276 / 18.824 |
+| decoration_cursor | 0.010 / 0.097 | 0.042 / 0.118 | 0.055 / 0.071 | 0.074 / 0.099 |
+| decoration_doc_edit | 0.417 / 0.799 | 2.026 / 2.531 | 9.638 / 12.435 | 19.571 / 20.440 |
+
+Synthetic vault: 25.995 / 28.966 ms. The 10,000-line cursor median
+improved about 265x (19.576 to 0.074 ms); p95 23.437 to 0.099 ms.
+Other changes are not attributed to this optimization. Isolated desktop:
+5/5 suites, 25/25 tests, 8.21 s.
+
+## Optimization 2 — conservative neutral-line edit remapping
+
+If every changed old/new line is unindented, nonblank ordinary text,
+starts with a letter, contains only a narrow allowed character set, and
+no line breaks were inserted or removed, reuse parsed external ranges and
+map offsets through the actual CodeMirror ChangeSet. All other changes
+fall back to the existing complete scan. This preserves the scanner's
+state transitions for fences, frontmatter, quotes, lists, comments and
+inline code. No new parser or dependency. Differential regression checks
+compare mapped decorations with fresh full scans. This intentionally does
+not accelerate edits within links, Markdown formatting or arbitrary prose.
+Repeat the benchmark and desktop suite; no measured gain yet.

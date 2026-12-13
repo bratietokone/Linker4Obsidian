@@ -467,6 +467,66 @@ const t = (key, params={}) => key + (params.path || '');
   cacheState=cacheState.update({selection:{anchor:1}}).state;
   assert.deepEqual(cacheState.field(cacheField),[]);
 
+  // A09.2: compare the incremental path with a fresh full scan after
+  // every edit. Exercise neutral text in and outside protected contexts,
+  // multi-range edits, changed line structure, and Markdown delimiters.
+  const neutralFixture = [
+    'Introduction', '[[external:/tmp/one.pdf|One]]', '',
+    '~~~md', 'Code paragraph', '[[external:/tmp/hidden.pdf|Hidden]]', '~~~',
+    '%%', 'Comment paragraph', '[[external:/tmp/hidden2.pdf|Hidden]]', '%%',
+    'Final paragraph', '[[external:/tmp/two.pdf|Two]]', 'Tail'
+  ].join('\n');
+  let incremental = EditorState.create({doc:neutralFixture,extensions:[cacheField]});
+  const assertFresh = state => {
+    const cursor = state.selection.main.head;
+    const expected = __test.collectRenderableExternalLinks(state.doc.toString())
+      .filter(link => !(cursor >= link.from-1 && cursor <= link.to+1))
+      .map(({from,to,target,label})=>({from,to,target,label}));
+    const actual = state.field(cacheField).map(({from,to,widget})=>
+      ({from,to,target:widget.target,label:widget.label}));
+    assert.deepEqual(actual,expected);
+  };
+  assertFresh(incremental);
+  function editAndCompare(changes, expectReuse) {
+    // Count serialization of the NEW immutable document specifically.
+    const tx = incremental.update({changes,selection:{anchor:0}});
+    const doc = tx.newDoc;
+    const toString = doc.toString;
+    let reads=0;
+    Object.defineProperty(doc,'toString',{configurable:true,value:function(){
+      reads++; return toString.call(this);
+    }});
+    try {
+      incremental=tx.state;
+      incremental.field(cacheField);
+      assert.equal(reads===0,expectReuse,'Unexpected scan/reuse path');
+    } finally {delete doc.toString;}
+    assertFresh(incremental);
+  }
+  editAndCompare([{from:0,to:1,insert:'New i'},
+    {from:incremental.doc.line(5).from+4,insert:' text'},
+    {from:incremental.doc.line(9).from+7,insert:' updated'}],true);
+  editAndCompare({from:incremental.doc.line(12).from+5,insert:' extra'},true);
+  editAndCompare({from:0,insert:'~~~md\n'},false);
+  editAndCompare({from:0,to:6},false);
+  editAndCompare({from:0,insert:'<!--'},false);
+  editAndCompare({from:0,to:4},false);
+  editAndCompare({from:incremental.doc.line(2).from+2,insert:'x'},false);
+  editAndCompare({from:incremental.doc.line(3).from,insert:'A new line\n'},false);
+  // A change elsewhere in a transaction must not conceal a structural edit.
+  editAndCompare([{from:0,to:1,insert:'Z'},
+    {from:incremental.doc.line(4).from,insert:'>'}],false);
+  // Line endings, blankness and list/frontmatter transitions are not neutral.
+  for (const [before,after] of [
+    ['Plain',''],['Plain','  Plain'],['Plain','1. Plain'],
+    ['Plain','> Plain'],['Plain','---'],['Plain','%% Plain'],
+    ['Plain','Plain '+String.fromCharCode(96)],['Plain','Plain\nMore']
+  ]) {
+    incremental=EditorState.create({doc:before+'\n[[external:/tmp/last.pdf|Last]]',extensions:[cacheField]});
+    editAndCompare({from:0,to:before.length,insert:after},false);
+  }
+  console.log('External range remapping and full-scan equivalence checks passed.');
+
   // Reading View-only delegation: never intercept an unrelated sidebar link.
   const wasElement = global.Element;
   global.Element = class {};

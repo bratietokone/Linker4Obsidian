@@ -93,4 +93,7 @@ A09/A10: added an opt-in synthetic performance benchmark and documented
 its workload and limitations. Baseline collected at 421930b: see
 [performance results](PERFORMANCE.md). First optimization caches parsed
 external links by immutable document identity; full rescans remain on text
-changes. CI, repeated benchmark and desktop acceptance are pending.
+changes. CI 49170842113, benchmark and 25/25 desktop tests passed at
+c6e9342; cursor median at 10,000 lines fell from 19.576 to 0.074 ms.
+Second optimization remaps external ranges for narrowly defined neutral-line
+edits, otherwise rescans. CI, benchmark and desktop acceptance pending.

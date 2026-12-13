@@ -89,3 +89,9 @@ CDP identifiers or raw desktop logs are retained here.
 - Manual YouTube undo/redo, disjoint selection preservation and controlled
   multi-selection paste delegation passed. Actual OS clipboard remains
   out of scope for these scenarios.
+
+## External cursor cache checkpoint (2026-12-13 UTC)
+
+- Revision c6e934263c331781cb5cfa39b4b1589b21a96936, CI 49170842113 passed.
+- Isolated Fedora desktop: 5/5 suites, 25/25 tests in 8.21 s.
+- Synthetic benchmark confirmed cursor-only speedup; see PERFORMANCE.md.

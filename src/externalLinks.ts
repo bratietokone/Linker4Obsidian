@@ -1,6 +1,7 @@
 import { App, Editor, Modal, Notice, Setting } from 'obsidian';
 import { pickLocalPath } from './externalPlatform';
 import { scanMarkdownDocument } from './markdown/protectedDocument';
+import { onlyNeutralLineEdits } from './editor/neutral-edits';
 import { createExternalLink, resolveExternalTarget, readExternalLinkFromWiki, type ExternalFormat, type ExternalKind, type ExternalConfig } from './external-links/paths';
 import { openExternalTarget, type Translate } from './external-links/open';
 export { createExternalLink, resolveExternalTarget, isExternalWikiTarget, readExternalLinkFromWiki, isExecutablePath, type ExternalFormat, type ExternalOpenMode, type ExternalKind, type ExternalConfig } from './external-links/paths';
@@ -168,6 +169,18 @@ export function getExternalEditorExtension(config: () => ExternalConfig, t: Tran
   const field = StateField.define<DecorationSet>({
     create: build,
     update: (decorations, transaction) => {
+      if (transaction.docChanged && config().externalEnabled) {
+        const previous = parsedLinks.get(transaction.startState.doc);
+        if (previous && onlyNeutralLineEdits(transaction)) {
+          // No link or Markdown protection boundary changed. Map every
+          // cached range through the same transaction that changed the text.
+          parsedLinks.set(transaction.newDoc, previous.map(link => ({
+            ...link,
+            from: transaction.changes.mapPos(link.from, 1),
+            to: transaction.changes.mapPos(link.to, -1)
+          })));
+        }
+      }
       if (transaction.docChanged || transaction.selection ||
         transaction.effects.some(effect => effect.is(refreshEffect))) {
         return build(transaction.state);

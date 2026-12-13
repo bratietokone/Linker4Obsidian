@@ -62,10 +62,33 @@ jobs:
         run: |
           npm audit --json > npm-audit-report.json || true
           node -e 'const a=require("./npm-audit-report.json");console.log("Dependency audit:", JSON.stringify(a.metadata?.vulnerabilities ?? a.error ?? {}));for(const [name,v] of Object.entries(a.vulnerabilities??{})) console.log("Audit package:", JSON.stringify({name,severity:v.severity,isDirect:v.isDirect,fixAvailable:v.fixAvailable,via:v.via?.map(x=>typeof x==="string"?x:x.name)}))'
+      - name: E2E dependency audit (advisory only, lockfile)
+        shell: bash
+        run: |
+          status=0
+          npm --prefix tests/e2e audit --package-lock-only --json > e2e-npm-audit-report.json || status=$?
+          node - "$status" <<'NODE'
+          const fs = require('node:fs');
+          try {
+            const a = JSON.parse(fs.readFileSync('e2e-npm-audit-report.json', 'utf8'));
+            const counts = a.metadata?.vulnerabilities;
+            if (a.error || !counts || typeof counts.total !== 'number') throw new Error('Missing audit results');
+            console.log('E2E dependency audit:', JSON.stringify(counts));
+            for (const [name, v] of Object.entries(a.vulnerabilities ?? {})) {
+              console.log('E2E audit package:', JSON.stringify({name, severity: v.severity, isDirect: v.isDirect, fixAvailable: v.fixAvailable}));
+            }
+            if (counts.total > 0) console.log('::warning::E2E dependencies have known vulnerabilities; see the separate audit report.');
+            else if (process.argv[2] !== '0') console.log('::warning::E2E audit returned a nonzero status; review the report.');
+          } catch {
+            console.log('::warning::E2E dependency audit unavailable or invalid; security status is unknown.');
+          }
+          NODE
       - uses: actions/upload-artifact@v4
         with:
           name: linker-dependency-audit
-          path: npm-audit-report.json
+          path: |
+            npm-audit-report.json
+            e2e-npm-audit-report.json
           if-no-files-found: error
           retention-days: 7
       - run: npm run validate

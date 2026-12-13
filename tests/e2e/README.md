@@ -63,9 +63,9 @@ command -v obsidian; do not point the suite at your everyday Obsidian session.
   separately before its implementation and dedicated integration tests.
 - E2E is **opt-in and local**. GitHub Actions still runs the fast unit and
   mocked integration tests but does not open Obsidian on shared runners.
-- On 2026-12-13, the original 18 E2E scenarios passed in both hidden and
-  visible Fedora Obsidian AppImage runs. The two new controlled-paste scenarios
-  require another local run before being considered verified.
+- On 2026-12-13, all 20 scenarios passed on Fedora with a visible Obsidian
+  AppImage after a clean installation from the nested lockfile. The earlier
+  18-scenario suite also passed in hidden and visible runs.
 
 Run existing fast tests separately:
 
@@ -90,6 +90,31 @@ copying the lockfile back. Do not bypass peer dependency resolution.
 To audit the E2E lockfile separately (requires network):
 
     npm --prefix tests/e2e audit --package-lock-only
+
+## E2E dependency security
+
+The 2026-12-13 audit of the nested lockfile reported 21 affected dependency
+entries (12 high, 9 moderate), including transitive basic-ftp, extract-zip,
+deepmerge-ts, css-what, glob and minimatch. This is a dated snapshot, not an
+allowlist. The suggested forced remediation downgraded
+obsidian-integration-testing from 19.0.0 to 1.2.1; do not apply it blindly.
+No compatible complete remediation was established by that audit.
+
+In particular, extract-zip has archive extraction path traversal advisories
+(GHSA-jmr9-qjv8-65gv and GHSA-7pqw-9j4j-h8q3). A separate Obsidian profile
+and vault do not sandbox the test runner or its dependencies. Prefer a
+disposable dedicated test VM without personal vaults, credentials, shared
+home directories or clipboard integration for future desktop runs. Use only
+trusted Obsidian binaries and synthetic fixtures; avoid untrusted archives,
+remote inputs and proxy configuration. Run without elevated privileges.
+If VM isolation is unavailable, defer optional desktop tests rather than
+assuming a temporary profile protects the host.
+
+CI audits the nested lockfile separately without installing or running the
+E2E harness. Both audit reports are retained in the existing dependency-audit
+artifact. Findings are advisory and visible; a successful CI is not evidence
+of zero vulnerabilities. Reassess upstream updates and compatible dependency
+changes, validate the lockfile, and rerun the desktop tests in isolation.
 
 ## Controlled paste E2E scenarios
 

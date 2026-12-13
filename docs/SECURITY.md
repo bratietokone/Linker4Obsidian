@@ -70,6 +70,18 @@ Before pushing, optionally repeat the full-history Gitleaks scan. Review
 `git status` and the staged diff locally; .gitignore is not a security boundary
 and does not untrack files already in Git.
 
+## Development dependency maintenance
+
+The root lockfile audit on 2026-12-13 reported zero known vulnerabilities
+after updating cross-spawn, eslint-plugin-obsidianmd and compatible
+transitive packages. The scoped npm override for
+@microsoft/eslint-plugin-sdl's eslint-plugin-n dependency replaces its older fixed version with
+^17.21.2, which removes the affected minimatch dependency from that chain.
+Reassess the override when upgrading eslint-plugin-obsidianmd; remove it
+when no longer needed. Do not apply forced npm audit downgrades.
+The updated lint tooling requires Node.js 22.13+ within the Node 22 series.
+An audit result is a snapshot, not a guarantee of security.
+
 ## CI and release safety
 
 CI scans fetched Git history using a digest-pinned Gitleaks container with

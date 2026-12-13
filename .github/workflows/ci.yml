@@ -29,6 +29,8 @@ jobs:
       - run: npm run lint
       - run: npm run build
       - run: npm test
+      - name: Check optional Fedora E2E harness syntax and staging (no GUI)
+        run: npm run test:e2e:check
       - name: Verify deterministic build output
         shell: bash
         run: |

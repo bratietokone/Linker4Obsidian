@@ -114,4 +114,13 @@ CDP identifiers or raw desktop logs are retained here.
 
 Final A07 correction uses exact validated edits in open notes for both manual
 commands, with same-line disjoint regression and one additional desktop case.
-CI and 26-case desktop acceptance remain pending.
+CI 49172220222 and 26/26 desktop cases passed at 1055e56 in 8.39 s.
+
+## Whole-vault desktop acceptance (pending)
+
+Three additional real Obsidian cases exercise the confirmation UI, open
+editor and closed file writes, cancel without writes, fenced code protection,
+and stale closed-note rejection after preview. A unique fixture extension
+and exact preview counts guard against modifying unrelated fixture notes.
+No runtime code or dependency changes. Expect 29 tests in six suites.
+Native clipboard/picker/shell and OS/version coverage remain separate.

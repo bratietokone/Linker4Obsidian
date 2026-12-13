@@ -104,4 +104,8 @@ CI 49171739696, final benchmark and 25/25 desktop tests passed at 13aff3c.
 A09/A10 bounded optimization complete; further work deferred unless
 practical usage justifies it. Final audit found one remaining manual
 same-line edit envelope: use confirmed exact transformation edits instead.
-CI and 26-case desktop acceptance for that correction remain pending.
+CI 49172220222 and all 26 desktop cases passed at 1055e56 (8.39 s).
+A07 correction accepted. Added three whole-vault native scenarios (apply,
+cancel and stale closed note), using an isolated attachment extension and
+checking that the preview contains only the intended fixtures. CI and
+29-case desktop acceptance pending.

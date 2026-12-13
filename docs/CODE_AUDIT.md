@@ -103,3 +103,7 @@ minimum-version compatibility until that migration is designed and tested.
 No release or merge authorization implied. Do not retain raw desktop logs,
 user paths, or test environment identifiers in the repository. Confirm remaining
 acceptance steps or explicitly defer them before merging.
+
+A07 exact manual same-line edits passed CI 49172220222 and all 26 desktop
+cases at 1055e56. Added three whole-vault desktop cases to address A01/A13;
+acceptance remains pending. Performance scope stays complete.

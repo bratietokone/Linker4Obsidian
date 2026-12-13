@@ -119,4 +119,30 @@ describe('Linker: controlled paste events with fixture data', () => {
     expect(result).toEqual({activePath:'e2e-origin-second.md',missingPrevented:false,
       prevented:true,origin:EMBED,active:'unchanged'});
   });
+  it('does not intercept a controlled paste across multiple selections', async () => {
+    const result=await run(async ({app,obsidianModule,url})=>{
+      const plugin=app.plugins.plugins.linker;
+      plugin.settings.automaticWiki=false;
+      plugin.settings.automaticYouTube=true;
+      plugin.settings.pasteYouTube=true;
+      await plugin.saveSettings();
+      const file=await app.vault.create('e2e-multi-paste.md','one\ntwo');
+      await app.workspace.getLeaf(false).openFile(file);
+      const view=app.workspace.getActiveViewOfType(obsidianModule.MarkdownView);
+      if (!view) throw new Error('No Markdown editor');
+      await view.setState({...view.getState(),file:file.path,mode:'source'},{history:false});
+      view.editor.focus();
+      view.editor.setSelections([
+        {anchor:{line:0,ch:0},head:{line:0,ch:3}},
+        {anchor:{line:1,ch:0},head:{line:1,ch:3}}
+      ]);
+      const count=view.editor.listSelections().length;
+      const fixture=new DataTransfer();
+      fixture.setData('text/plain',url);
+      const event=new ClipboardEvent('paste',{clipboardData:fixture,bubbles:true,cancelable:true});
+      app.workspace.trigger('editor-paste',event,view.editor,view);
+      return {count,prevented:event.defaultPrevented,content:view.editor.getValue()};
+    },{url:VIDEO});
+    expect(result).toEqual({count:2,prevented:false,content:'one\ntwo'});
+  });
 });

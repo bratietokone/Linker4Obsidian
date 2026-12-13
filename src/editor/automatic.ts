@@ -21,6 +21,8 @@ export class AutomaticConversionController {
       const autoYouTube = this.settings.automaticYouTube && this.settings.pasteYouTube;
       if (this.isManualApplying() || !update.docChanged || !(this.settings.automaticWiki || autoYouTube) ||
         this.applying.has(update.view) || !update.view.hasFocus) return;
+      // Undo/redo must restore history, not immediately transform it again.
+      if (update.transactions.some(tx => tx.isUserEvent('undo') || tx.isUserEvent('redo'))) return;
       // Obsidian supplies the originating editor's context, including split
       // panes and popouts. Never substitute a globally active file.
       const info = update.state.field(editorInfoField, false);
@@ -82,6 +84,9 @@ export class AutomaticConversionController {
       if (!embed) return;
       const file = info?.file;
       if (!file || file.extension !== 'md' || info.editor !== editor) return;
+      // A single replacement cannot safely represent multiple selections.
+      // Let Obsidian paste normally; the update listener handles exact ranges.
+      if (editor.listSelections().length !== 1) return;
       // Do not alter literal pasted text inside YAML, code fences or inline code.
       const content = editor.getValue();
       const cursor = editor.getCursor('from');

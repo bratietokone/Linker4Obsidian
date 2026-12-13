@@ -32,5 +32,6 @@ and editor-paste event context rather than a global active file. Deferred
 edits recheck the document, focus, file identity, captured path and editor.
 The controlled split-pane desktop scenario passed. Reading View click
 listeners now follow workspace window open/close and plugin unload, with
-cross-window element handling. Native popout validation and performance
-measurements remain pending. No claim of complete Markdown coverage.
+cross-window element handling. The controlled popout desktop scenario passed. Native shell launch and
+performance measurements remain pending. Automatic updates ignore history
+replay, and multi-selection paste is delegated to the editor. No claim of complete Markdown coverage.

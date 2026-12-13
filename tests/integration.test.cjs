@@ -68,7 +68,10 @@ const activeFile = { path: 'test.md', extension: 'md' };
 const stateForDoc = (doc, info = {file: activeFile}) => ({doc, field: field => {
   assert.equal(field, mockEditorInfoField); return info;
 }});
-const paste = (event, editor, info = {file: activeFile, editor}) => mockEvents['editor-paste'](event, editor, info);
+const paste = (event, editor, info = {file: activeFile, editor}) => {
+  editor.listSelections ??= () => [{anchor:{line:0,ch:0},head:{line:0,ch:0}}];
+  return mockEvents['editor-paste'](event, editor, info);
+};
 const app = {
   metadataCache: { getFirstLinkpathDest() { return null; } },
   workspace: {
@@ -126,7 +129,7 @@ const app = {
   };
   let patch = null;
   const view = { hasFocus: true, state: stateForDoc(doc), dispatch: changes => {patch = changes.changes;} };
-  updateCallback({docChanged: true, view, state: stateForDoc(doc), changes: {
+  updateCallback({transactions:[],docChanged: true, view, state: stateForDoc(doc), changes: {
     iterChanges(callback) { callback(2, 2, 2, 11, {toString:()=> 'photo.png'}); }
   }});
   await Promise.resolve();
@@ -172,7 +175,7 @@ const app = {
     };
     let patch = null;
     const view = { hasFocus: true, state: stateForDoc(doc), dispatch: transaction => { patch = transaction.changes; } };
-    updateCallback({docChanged:true, view, state:stateForDoc(doc), changes:{
+    updateCallback({transactions:[],docChanged:true, view, state:stateForDoc(doc), changes:{
       iterChanges(callback) { callback(0, 0, start, end, {toString:() => inserted}); }
     }});
     await Promise.resolve();
@@ -194,7 +197,7 @@ const app = {
     const tx = state.update({changes});
     let dispatched = null;
     const view = {hasFocus:true,state:tx.state,dispatch(spec){dispatched=spec.changes;}};
-    updateCallback({docChanged:true,view,state:tx.state,changes:tx.changes});
+    updateCallback({transactions:[tx],docChanged:true,view,state:tx.state,changes:tx.changes});
     await Promise.resolve();
     return {text:dispatched ? tx.state.update({changes:dispatched}).state.doc.toString() : tx.state.doc.toString(),dispatched};
   }
@@ -230,7 +233,7 @@ const app = {
     const tx = state.update({changes:{from:0,insert:'[[relative]]'}});
     let patch = null;
     const origin = {hasFocus:true,state:tx.state,dispatch(spec){patch=spec.changes;}};
-    updateCallback({docChanged:true,view:origin,state:tx.state,changes:tx.changes});
+    updateCallback({transactions:[tx],docChanged:true,view:origin,state:tx.state,changes:tx.changes});
     beforeDispatch?.(origin);
     await Promise.resolve();
     return patch;
@@ -251,7 +254,7 @@ const app = {
   app.metadataCache.getFirstLinkpathDest = originalResolver;
 
   let originPaste = null;
-  const pasteEditor = {getValue:()=>'',getCursor:()=>({line:0,ch:0}),replaceSelection:value=>{originPaste=value;}};
+  const pasteEditor = {listSelections:()=>[{}],getValue:()=>'',getCursor:()=>({line:0,ch:0}),replaceSelection:value=>{originPaste=value;}};
   function originPasteEvent(info) {
     let prevented = false;
     mockEvents['editor-paste']({
@@ -269,6 +272,25 @@ const app = {
   assert.equal(originPasteEvent({file:{path:'other/image.png',extension:'png'},editor:pasteEditor}),false);
   assert.equal(originPaste,null);
   console.log('Originating editor context and stale/missing context checks passed.');
+
+  // A07: history replay is not new typing. Real CodeMirror transactions
+  // carry undo/redo annotations; a normal insertion still converts.
+  async function replay(event) {
+    const state = EditorState.create({doc:expectedEmbed,extensions:[mockEditorInfoField]});
+    const tx = state.update({changes:{from:0,to:state.doc.length,insert:url},userEvent:event});
+    let patch = null;
+    const view = {hasFocus:true,state:tx.state,dispatch(spec){patch=spec.changes;}};
+    updateCallback({transactions:[tx],docChanged:true,view,state:tx.state,changes:tx.changes});
+    await Promise.resolve();
+    return patch;
+  }
+  assert.equal(await replay('undo'),null);
+  assert.equal(await replay('redo'),null);
+  assert.ok((await replay('input.paste')).length);
+  pasteEditor.listSelections=()=>[{},{}];
+  assert.equal(originPasteEvent({file:sourceFile,editor:pasteEditor}),false);
+  assert.equal(originPaste,null);
+  console.log('Undo/redo history and multi-selection paste guard checks passed.');
 
   plugin.settings.pasteYouTube = false;
   assert.equal(await simulateEditorTyping(url), url);

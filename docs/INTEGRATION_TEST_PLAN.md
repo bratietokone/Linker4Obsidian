@@ -77,5 +77,7 @@ CDP identifiers or raw desktop logs are retained here.
 - SSH-launched isolated Fedora VM: 5/5 suites, 21/21 E2E tests, 15.15 s.
   This includes the new controlled split-pane paste scenario. No system
   clipboard access or actual native shell launch was tested.
-- Popout Reading View handling is implemented after this checkpoint;
-  its additional desktop test remains pending.
+- Popout Reading View checkpoint: a2008b2005d8d22842563af2fd31f7c31ef9bead,
+  CI 49169797233 passed. SSH-launched isolated desktop: 5/5 suites, 22/22
+  tests in 7.90 s. The separate-window controlled click was intercepted
+  before native shell fallback. This does not verify actual native opening.

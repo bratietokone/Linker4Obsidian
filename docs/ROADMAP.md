@@ -78,4 +78,12 @@ run passed 21/21 cases in 15.15 s.
 A06/A12 Reading View event delegation now registers each workspace window,
 removes listeners on close/unload and recognizes foreign-window elements.
 Lifecycle integration cases and a real popout controlled-click scenario
-are added. CI and the 22-case desktop run remain pending.
+are added. CI passed at a2008b2 (run 49169797233); the remote isolated desktop
+run passed all 22 scenarios in 7.90 s, including the popout controlled click.
+
+A07: automatic conversion ignores history undo/redo transactions. The direct
+YouTube paste handler delegates multiple selections to Obsidian instead of
+assuming a single replacement. Regression checks use actual CodeMirror
+transaction annotations. Three additional desktop cases cover manual
+conversion history, disjoint selection preservation and controlled
+multi-selection paste. CI and 25-case desktop acceptance remain pending.

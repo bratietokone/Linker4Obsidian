@@ -10,6 +10,7 @@ export default defineConfig({
     testTimeout: 45_000,
     hookTimeout: 120_000,
     globalSetup: ['obsidian-integration-testing/vitest-global-setup-plugin'],
+    setupFiles: ['obsidian-integration-testing/vitest-setup'],
     environmentOptions: {
       obsidianTransport: {
         type: 'obsidian-cdp',

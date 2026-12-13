@@ -2,7 +2,8 @@
 
 These are **real Obsidian** smoke tests, not Obsidian API mocks.
 They cover PR #14's core interactions: Linker activation, native YouTube
-settings, Wiki-link conversion, automatic/manual YouTube behavior.
+settings, Wiki-link conversion, automatic/manual YouTube behavior, and
+external-link enable/disable UI.
 
 ## Requirements
 
@@ -28,6 +29,11 @@ Your regular ~/.config/obsidian, current vaults, and installed plugins are not
 the test targets. The library starts a separate CDP-controlled Obsidian
 process, which may briefly focus a new window during startup.
 Use OBSIDIAN_E2E_VISIBLE=1 npm run test:e2e to keep that test window visible.
+
+CI checks only syntax and build staging of the harness (via
+npm run test:e2e:check); it does not execute the desktop tests.
+When an E2E assertion fails, the harness writes screenshots and state dumps to
+tests/e2e/dist/integration-test-failures/.
 
 The first run also checks that the installed Obsidian can be launched.
 If it fails at the launcher stage, provide the full terminal log and output of

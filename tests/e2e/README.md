@@ -80,6 +80,12 @@ For dependency updates, regenerate the nested lockfile from its manifest in
 a clean directory without node_modules, review the diff, run the lockfile
 check and repeat setup and the desktop tests. Do not copy a lockfile from
 an existing node_modules tree that omits integrity or platform packages.
+Use npm 10.9.9 (the version used to validate this lockfile). If a clean
+package-lock-only install produces a tree that npm ci rejects, repeat
+npm install --package-lock-only --ignore-scripts --include=dev --include=optional
+in the same temporary directory, retaining the generated lockfile. Verify with
+npm ci --dry-run --ignore-scripts --include=dev --include=optional before
+copying the lockfile back. Do not bypass peer dependency resolution.
 
 To audit the E2E lockfile separately (requires network):
 

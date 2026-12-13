@@ -14,7 +14,7 @@ without changing link rules, UI, persisted settings or command behavior.
 | wiki-links/rules.ts | File extensions and Wiki link classification; narrow metadata resolver |
 | youtube/embed.ts | YouTube URL normalization |
 | conversion/transform.ts | Text and exact edit planning, no UI or vault writes |
-| conversion/plan.ts | Confirmed conversion fingerprints and per-line edits |
+| conversion/plan.ts | Confirmed conversion fingerprints and validated transformation results |
 | conversion/confirmation.ts | Preview examples and confirmation dialog |
 | markdown/ | Protected line/document scanning |
 | editor/automatic.ts | Automatic conversion listeners, live settings and per-editor reentrancy guards |

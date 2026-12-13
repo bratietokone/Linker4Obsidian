@@ -126,3 +126,23 @@ Maintainer direction: optimize in reasonable bounds, prioritize clarity
 and correctness, and avoid a new incremental parser, complex caching or
 parallel processing without evidence of actual need. Further performance
 work is deferred unless practical usage identifies a problem.
+
+### Final measured result — 13aff3c (CI 49171739696)
+
+Same VM, Node and fixtures. Cells are p50 / p95 in milliseconds.
+
+| Operation | 100 lines | 1,000 lines | 5,000 lines | 10,000 lines |
+| --- | ---: | ---: | ---: | ---: |
+| convert_full | 0.401 / 0.820 | 2.959 / 5.570 | 13.700 / 17.622 | 28.908 / 33.888 |
+| convert_touched | 0.122 / 0.169 | 0.924 / 1.292 | 4.777 / 5.269 | 9.955 / 11.063 |
+| scan_external | 0.246 / 0.310 | 2.114 / 4.063 | 9.938 / 12.403 | 21.022 / 24.469 |
+| decoration_cursor | 0.010 / 0.150 | 0.057 / 0.125 | 0.057 / 0.085 | 0.114 / 0.181 |
+| decoration_doc_edit | 0.046 / 0.134 | 0.100 / 0.166 | 0.097 / 0.129 | 0.179 / 0.291 |
+
+Synthetic vault: 25.526 / 27.033 ms. Desktop: 25/25 in 9.00 s.
+A09/A10 bounded performance work is complete. At 10,000 lines, cursor
+and neutral prose edit medians improved about 172x and 114x respectively
+against the initial baseline; touched conversion improved about 1.64x.
+Full scan timing varies and no regression conclusion is supported by a
+single run. Further work requires practical evidence, including any
+vault scan progress/cancellation redesign.

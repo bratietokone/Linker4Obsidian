@@ -421,6 +421,32 @@ describe('Linker in a real Obsidian (isolated vault)', () => {
     expect(result).toEqual({before:VIDEO,converted:EMBED,undone:VIDEO,redone:EMBED});
   });
 
+  it('keeps selected prose between same-line confirmed Wiki edits', async () => {
+    const result = await run(async ({ app, obsidianModule }) => {
+      const plugin=app.plugins.plugins.linker;
+      plugin.settings.language='en';
+      plugin.settings.automaticWiki=true;
+      plugin.settings.automaticYouTube=false;
+      await plugin.saveSettings();
+      const file=await app.vault.create('e2e-manual-disjoint.md','[[a.png]] keep [[b.pdf]]');
+      await app.workspace.getLeaf(false).openFile(file);
+      const view=app.workspace.getActiveViewOfType(obsidianModule.MarkdownView);
+      if (!view) throw new Error('No Markdown editor');
+      await view.setState({...view.getState(),file:file.path,mode:'source'},{history:false});
+      const editor=view.editor;
+      editor.focus();
+      editor.setSelection({line:0,ch:10},{line:0,ch:14});
+      const before=editor.getSelection();
+      app.commands.executeCommandById('linker:convert-current-note');
+      const apply=[...document.querySelectorAll('.modal button')].find(button=>button.textContent?.trim()==='Apply');
+      if (!apply) throw new Error('No Apply button');
+      apply.click();
+      await new Promise(resolve=>setTimeout(resolve,150));
+      return {before,after:editor.getSelection(),content:editor.getValue()};
+    });
+    expect(result).toEqual({before:'keep',after:'keep',content:'![[a.png]] keep ![[b.pdf]]'});
+  });
+
   it('keeps disjoint selections outside automatic Wiki edits', async () => {
     const result = await run(async ({ app, obsidianModule, lib:{waitUntil} }) => {
       const plugin=app.plugins.plugins.linker;

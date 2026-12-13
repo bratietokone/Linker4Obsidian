@@ -101,3 +101,17 @@ CDP identifiers or raw desktop logs are retained here.
 - Revision 8043b70804e165f0e8fa2ca568d1c9b54b746bcf, CI 49171278317 passed.
 - Isolated Fedora desktop: 5/5 suites, 25/25 tests in 9.96 s.
 - Synthetic benchmark confirms neutral-edit remapping speedup; see PERFORMANCE.md.
+
+## Bounded performance completion (2026-12-13 UTC)
+
+- Revision 13aff3ce7a72e198fbad36f62d1d1039093e6b3c, CI 49171739696 passed.
+- 126 unit cases, all integration checks, zero reported npm vulnerabilities
+  in both audits; Gitleaks history scan found no leaks (68 commits scanned).
+- Isolated Fedora desktop: 5/5 suites, 25/25 tests in 9.00 s.
+- Final benchmark recorded in PERFORMANCE.md. No further speculative optimization.
+- One settings API lint warning remains, plus dependency/tooling deprecation
+  warnings. CI success is not a full security or platform certification.
+
+Final A07 correction uses exact validated edits in open notes for both manual
+commands, with same-line disjoint regression and one additional desktop case.
+CI and 26-case desktop acceptance remain pending.

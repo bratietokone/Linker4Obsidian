@@ -16,8 +16,8 @@ separate maintainer approval.
 - [ ] Safe conversion plans and editor integration (A01/A03/A06/A07).
 - [ ] Extract settings UI, Wiki/YouTube rules, conversion and editor
       orchestration from main as responsibilities justify it (A11/A12).
-- [ ] Measure performance on synthetic documents/vaults and improve hot
-      paths only with evidence (A09/A10).
+- [x] Measure performance on synthetic documents/vaults and improve hot
+      paths only with evidence (A09/A10; bounded scope complete).
 - [ ] Extend regression suite; review coverage by critical behavior (A13).
 - [ ] On isolated Fedora VM: validate PR #27 clean E2E dependency install,
       compatibility smoke checks and all 20 real tests; add actual clipboard,
@@ -100,5 +100,8 @@ edits, otherwise rescans. CI 49171278317 and 25/25 desktop tests passed at
 8043b70; neutral edit median at 10,000 lines fell to 0.199 ms.
 Final bounded optimization prepares extension overrides once per transform
 and avoids link matching on untouched lines. Full protection scan remains.
-CI, benchmark and desktop acceptance pending. Further optimization deferred
-unless practical usage justifies it; maintainer prioritizes simplicity.
+CI 49171739696, final benchmark and 25/25 desktop tests passed at 13aff3c.
+A09/A10 bounded optimization complete; further work deferred unless
+practical usage justifies it. Final audit found one remaining manual
+same-line edit envelope: use confirmed exact transformation edits instead.
+CI and 26-case desktop acceptance for that correction remain pending.

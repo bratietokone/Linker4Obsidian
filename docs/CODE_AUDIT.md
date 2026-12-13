@@ -77,3 +77,29 @@ Integration cases cover different source paths and stale/missing contexts.
 A controlled split-pane paste scenario is added to the desktop suite.
 Native popouts, external anchor event ownership and minimum-version desktop
 compatibility are still unverified. A06 is not closed yet.
+
+## Integrated review checkpoint — 13aff3c
+
+CI 49171739696 and the isolated 25-case desktop suite passed. Both npm audits
+reported zero known vulnerabilities; Gitleaks reported no leaks in scanned
+history. One ESLint warning remains (declarative settings search API); retain
+minimum-version compatibility until that migration is designed and tested.
+
+| Finding | Current disposition |
+| --- | --- |
+| A01 | Fingerprinted plans, stale rejection, editor-aware writes; integration regressions pass. Native bulk apply/cancel still pending. |
+| A02 | Shared conservative Markdown protection; complex renderer semantics remain open. |
+| A03 | Exact automatic disjoint edits; native selection regression passes. |
+| A04 | Hardened lexical paths, realpath/stat and executable handling; OS associations, network mounts and TOCTOU remain limitations. |
+| A05 | Runtime settings normalization and persistence checks pass. |
+| A06 | Origin binding and Reading View popout delegation pass targeted native scenarios; minimum-version coverage pending. |
+| A07 | History replay and multi-selection guards pass; final same-line manual edit correction pending CI/desktop. |
+| A08 | Picker rejection and supported round trips covered by integration checks; actual native picker still pending. |
+| A09/A10 | Bounded optimization complete with measured evidence. Further performance work deferred. |
+| A11 | Logical modules extracted; no arbitrary size caps. External editor/modal separation can be revisited with future feature work. |
+| A12 | One nonblocking settings search warning remains; older API compatibility retained. |
+| A13 | 126 unit cases plus integration and 25 native cases; actual OS clipboard/picker/shell, real bulk vault and OS/version matrix remain open. |
+
+No release or merge authorization implied. Do not retain raw desktop logs,
+user paths, or test environment identifiers in the repository. Confirm remaining
+acceptance steps or explicitly defer them before merging.

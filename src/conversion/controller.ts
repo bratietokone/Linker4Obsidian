@@ -1,9 +1,9 @@
 import { App, Editor, MarkdownView, Notice, Plugin, TFile } from 'obsidian';
 import type { LinkerSettings } from '../settings/model';
 import { tr } from '../locales/translate';
-import { transformText } from './transform';
+import { transformText, type TransformResult } from './transform';
 import { ConfirmModal, diffExamples } from './confirmation';
-import { createPlan, checkedOutput, lineEdits, StaleConversionError, type ConversionPlan } from './plan';
+import { createPlan, checkedOutput, checkedResult, StaleConversionError, type ConversionPlan } from './plan';
 
 /** Owns manual conversion commands, preview locks and confirmed writes.
  * The settings getter always reads the live plugin settings.
@@ -47,9 +47,9 @@ export class ConversionController {
       this.app.vault.getAbstractFileByPath(plan.path) === file;
   }
 
-  private applyEditor(editor: Editor, before: string, after: string): void {
-    const changes = lineEdits(before, after).map(edit => ({
-      from: editor.offsetToPos(edit.from), to: editor.offsetToPos(edit.to), text: edit.text
+  private applyEditor(editor: Editor, result: TransformResult): void {
+    const changes = result.edits.map(edit => ({
+      from: editor.offsetToPos(edit.from), to: editor.offsetToPos(edit.to), text: edit.insert
     }));
     if (!changes.length) return;
     this.manualApplying = true;
@@ -81,10 +81,10 @@ export class ConversionController {
                   new Notice(tr(this.settings, 'conversionStale')); return;
                 }
                 const current = editor.getValue();
-                const output = checkedOutput(plan, current,
+                const output = checkedResult(plan, current,
                   text => transformText(text, plan.path, this.app, this.settings));
                 if (output === null) { new Notice(tr(this.settings, 'conversionStale')); return; }
-                this.applyEditor(editor, current, output);
+                this.applyEditor(editor, output);
                 new Notice(tr(this.settings, 'applied', { count: plan.changes }));
               } finally { release(); }
             }, release).open();
@@ -131,9 +131,9 @@ export class ConversionController {
                     const editor = editors[0];
                     if (editor) {
                       const current = editor.getValue();
-                      const output = checkedOutput(plan, current, transform);
+                      const output = checkedResult(plan, current, transform);
                       if (output === null) throw new StaleConversionError();
-                      this.applyEditor(editor, current, output);
+                      this.applyEditor(editor, output);
                     } else {
                       await this.app.vault.process(file, data => {
                         // Recheck inside the atomic read/modify boundary.

@@ -87,6 +87,18 @@ const reset=()=>{modal=null;leaves=[];files=[];contents=new Map();writes=[];noti
   assert.equal(v.editor.transactions[0].changes.length,2);
   assert.equal(contents.get(f),'disk');
   await first.buttons.Apply();assert.equal(v.editor.transactions.length,1);
+  reset();f=file('a.md','disk');v=open(f,'[[a.png]] keep [[b.pdf]]');
+  current(v);await apply();
+  assert.equal(v.editor.text,'![[a.png]] keep ![[b.pdf]]');
+  assert.deepEqual(v.editor.transactions[0].changes,[
+    {from:{line:0,ch:0},to:{line:0,ch:0},text:'!'},
+    {from:{line:0,ch:15},to:{line:0,ch:15},text:'!'}
+  ]);
+  reset();f=file('a.md','disk');v=open(f,'[[a.png]] keep [[b.pdf]]');
+  await entire();await apply();
+  assert.equal(v.editor.text,'![[a.png]] keep ![[b.pdf]]');
+  assert.equal(v.editor.transactions[0].changes.length,2);
+  assert.deepEqual(writes,[]);
   reset();f=file('a.md','[[a.png]]');v=open(f,'[[a.png]]');
   current(v);cancel();assert.equal(v.editor.transactions.length,0);current(v);
   v.editor.text+=' newly typed';await apply();

@@ -323,7 +323,45 @@ describe('Linker in a real Obsidian (isolated vault)', () => {
       view.editor.focus();
 
       const hasWidget = () => Boolean(view.containerEl.querySelector('[role="link"][title="external:/tmp/linker-e2e-report.pdf"]'));
+      const inspect = () => {
+        const cm = view.editor.cm;
+        // The private CodeMirror plugin array is inspected ONLY after a
+        // failure; it is not part of Linker's runtime API or assertions.
+        const decorations = [];
+        for (const [index, instance] of (cm?.plugins ?? []).entries()) {
+          const ranges = instance?.value?.decorations;
+          if (!ranges || typeof ranges.between !== 'function') continue;
+          const matches = [];
+          try {
+            ranges.between(0, cm.state.doc.length, (from, to, decoration) => {
+              const widget = decoration?.spec?.widget;
+              if (widget?.target?.startsWith('external:')) {
+                matches.push({ from, to, label: widget.label, target: widget.target });
+              }
+            });
+          } catch (error) {
+            matches.push({ inspectError: String(error) });
+          }
+          if (matches.length) decorations.push({ index, matches });
+        }
+        const text = view.containerEl.querySelector('.cm-content')?.textContent ?? '';
+        return {
+          enabled: plugin.settings.externalEnabled,
+          hasWidget: hasWidget(),
+          decorations,
+          codeMirrorPlugins: cm?.plugins?.length ?? -1,
+          cursor: view.editor.getCursor(),
+          selectionHead: cm?.state.selection.main.head,
+          visibleRanges: cm?.visibleRanges?.map(range => ({ from: range.from, to: range.to })),
+          editorText: view.editor.getValue(),
+          renderedText: text.slice(0, 300),
+          roleLinks: [...view.containerEl.querySelectorAll('[role="link"]')].map(element => ({
+            title: element.getAttribute('title'), text: element.textContent
+          }))
+        };
+      };
       await waitUntil({ message: 'External-link widget was not rendered', predicate: hasWidget });
+      const beforeState = inspect();
       const before = hasWidget();
       plugin.settings.externalEnabled = false;
       plugin.refreshExternalLinkViews();
@@ -331,21 +369,17 @@ describe('Linker in a real Obsidian (isolated vault)', () => {
         message: 'External-link widget stayed active after disabling the setting',
         predicate: () => !hasWidget()
       });
+      const offState = inspect();
       const off = hasWidget();
       plugin.settings.externalEnabled = true;
       plugin.refreshExternalLinkViews();
       try {
         await waitUntil({ message: 'External-link widget did not return after enabling', predicate: hasWidget });
       } catch (error) {
-        const cm = view.editor.cm;
         throw new Error('External-widget refresh diagnostic: ' + JSON.stringify({
-          enabled: plugin.settings.externalEnabled,
-          cursor: view.editor.getCursor(),
-          selectionHead: cm?.state.selection.main.head,
-          visibleRanges: cm?.visibleRanges?.map(range => ({ from: range.from, to: range.to })),
-          document: view.editor.getValue(),
-          remainingLinks: [...view.containerEl.querySelectorAll('[role="link"]')]
-            .map(element => ({ title: element.getAttribute('title'), text: element.textContent }))
+          before: beforeState,
+          disabled: offState,
+          enabledAgain: inspect()
         }) + '; cause: ' + String(error));
       }
       const on = hasWidget();

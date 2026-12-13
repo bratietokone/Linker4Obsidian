@@ -47,7 +47,10 @@ class MockSettingTab {
     };
   }
 }
-class MockCM { static updateListener = { of(callback) { return callback; } }; }
+class MockCM {
+  static updateListener = { of(callback) { return callback; } };
+  static decorations = { from() { return []; } };
+}
 const orig = Module._load;
 Module._load = function(request, parent, main) {
   if (request === 'obsidian') return { Plugin: MockPlugin, MarkdownView: MockMarkdownView, PluginSettingTab: MockSettingTab,

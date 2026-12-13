@@ -1,7 +1,7 @@
 import { App, Editor, Modal, Notice, Setting } from 'obsidian';
 import { pickLocalPath, openLocalPath, revealLocalPath } from './externalPlatform';
 import { Decoration, DecorationSet, EditorView, ViewPlugin, ViewUpdate, WidgetType } from '@codemirror/view';
-import type { Range } from '@codemirror/state';
+import { EditorState, StateEffect, StateField, type Range } from '@codemirror/state';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -260,6 +260,11 @@ export function collectRenderableExternalLinks(text: string): ExternalMatch[] {
 
 export function getExternalEditorExtension(config: () => ExternalConfig, t: Translate) {
   const activeViews = new Set<EditorView>();
+  // Replacing decorations belong to the editor state, not a view plugin:
+  // other Obsidian live-preview widgets can overlap these same links. A
+  // state-level provider lets CodeMirror reconcile all replacements together.
+  const refreshEffect = StateEffect.define<void>();
+
   class ExternalLinkWidget extends WidgetType {
     constructor(private target: string, private label: string) { super(); }
     eq(other: ExternalLinkWidget): boolean { return this.target === other.target && this.label === other.label; }
@@ -278,14 +283,15 @@ export function getExternalEditorExtension(config: () => ExternalConfig, t: Tran
       return el;
     }
   }
-  const build = (view: EditorView): DecorationSet => {
+
+  const build = (state: EditorState): DecorationSet => {
     if (!config().externalEnabled) return Decoration.none;
+    const source = state.doc.toString();
+    if (!source.includes('external:') && !source.includes('file:///')) return Decoration.none;
+    const cursor = state.selection.main.head;
     const decorations: Range<Decoration>[] = [];
-    const cursor = view.state.selection.main.head;
-    const limit = Math.max(0, ...view.visibleRanges.map(range => range.to));
-    for (const link of collectRenderableExternalLinks(view.state.doc.sliceString(0, limit))) {
-      if (!view.visibleRanges.some(range => link.from >= range.from && link.to <= range.to)) continue;
-      // Keep raw Markdown editable while the cursor is within or near the link.
+    for (const link of collectRenderableExternalLinks(source)) {
+      // Preserve direct editing when the caret enters a rendered link.
       if (cursor >= link.from - 1 && cursor <= link.to + 1) continue;
       decorations.push(Decoration.replace({
         widget: new ExternalLinkWidget(link.target, link.label)
@@ -293,21 +299,29 @@ export function getExternalEditorExtension(config: () => ExternalConfig, t: Tran
     }
     return Decoration.set(decorations, true);
   };
-  const extension = ViewPlugin.fromClass(class {
-    decorations: DecorationSet;
-    private view: EditorView;
-    constructor(view: EditorView) { this.view = view; activeViews.add(view); this.decorations = build(view); }
-    update(update: ViewUpdate): void {
-      if (update.docChanged || update.selectionSet || update.viewportChanged) {
-        this.decorations = build(update.view);
+
+  const field = StateField.define<DecorationSet>({
+    create: build,
+    update: (decorations, transaction) => {
+      if (transaction.docChanged || transaction.selection ||
+        transaction.effects.some(effect => effect.is(refreshEffect))) {
+        return build(transaction.state);
       }
-    }
+      return decorations;
+    },
+    provide: field => EditorView.decorations.from(field)
+  });
+
+  // Track only live editor views. Their decorations are owned by the StateField.
+  const trackViews = ViewPlugin.fromClass(class {
+    constructor(private view: EditorView) { activeViews.add(view); }
     destroy(): void { activeViews.delete(this.view); }
-  }, { decorations: instance => instance.decorations });
+  });
+
   return {
-    extension,
+    extension: [field, trackViews],
     refresh: () => {
-      for (const view of activeViews) view.dispatch({ selection: view.state.selection });
+      for (const view of activeViews) view.dispatch({ effects: refreshEffect.of(undefined) });
     }
   };
 }

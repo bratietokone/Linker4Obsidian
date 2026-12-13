@@ -97,8 +97,12 @@ The initial 2026-12-13 nested lockfile audit reported 21 affected dependency
 entries (12 high, 9 moderate). The maintainer's experimental updated lockfile
 reported zero known vulnerabilities and passed npm ci --dry-run. The updated
 tree removes extract-zip and reduces registry packages from 355 to 290.
-The existing 20-test desktop pass predates these dependency changes;
-compatibility of the updated tree must be validated before merging.
+The earlier 20-test desktop pass predates these dependency changes.
+A subsequent isolated Fedora 45 VM run at aa554cd on 2026-12-13 passed
+all 20 existing desktop cases with the updated dependency tree (5 suites,
+8.65 s); both lockfile audits reported zero findings. See
+[the integration acceptance record](../../docs/INTEGRATION_TEST_PLAN.md).
+The independent Cheerio smoke result is still outstanding in that record.
 
 Temporary npm overrides in the nested manifest:
 - obsidian-integration-testing -> webdriverio 9.32.0: updates the WDIO family,

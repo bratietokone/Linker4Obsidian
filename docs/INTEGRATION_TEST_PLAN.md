@@ -21,8 +21,8 @@ lockfile are exactly those of #27. No version bump.
 
 ## CI before desktop acceptance
 
-Run the standard CI workflow on the combined tree. Expect 122 unit tests
-(68 baseline + 47 Markdown + 7 editor changes), integration including
+Run the standard CI workflow on the combined tree. Expect at least 123 unit tests
+(122 integrated cases + isolated domain-bundle check), integration including
 settings and real CodeMirror state, external-path/Markdown regressions,
 conversion race/cancellation tests, security hooks, both npm audits,
 lockfile checks and reproducible build. CI does not launch Obsidian.
@@ -49,3 +49,24 @@ Check the E2E README for harness preparation and exact smoke command.
 Windows/macOS native behavior, complex Markdown renderer semantics,
 multi-window/editor identity and measured performance remain separate
 review items. Passing Linux desktop tests is not cross-platform certification.
+
+## First isolated VM acceptance result (2026-12-13)
+
+- Tested revision: aa554cdabab51c3df7f9da989595e998bf3232a4;
+  clean Git working tree reported after the run. Integration CI run
+  49161963538 succeeded for that revision.
+- Fedora 45 Workstation x86_64, GNOME/Wayland, VirtualBox, 4 vCPU,
+  4 GiB configured RAM, 3D acceleration disabled; Node 22.23.4, npm 10.9.9.
+- Obsidian AppImage, visible CDP-owned process with temporary profile and vault.
+- Existing E2E suite: 5/5 files, 20/20 tests, 8.65 s. The owned process
+  exited during teardown. GPU/VAAPI warnings did not prevent the pass.
+- Both root and nested lockfile audits reported zero known vulnerabilities.
+- Updated E2E dependencies were present and supported the existing suite.
+
+This confirms the existing desktop suite on this specific integrated tree,
+not full acceptance of new behavior or all overrides. The separate Cheerio
+selector smoke result and full local setup/check output have not been
+reported in the acceptance record. Native clipboard, picker and shell
+opening, new bulk/stale-plan and selection/undo scenarios, popouts and
+other operating systems remain to be tested. No personal paths, usernames,
+CDP identifiers or raw desktop logs are retained here.

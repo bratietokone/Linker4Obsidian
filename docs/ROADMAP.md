@@ -59,4 +59,7 @@ Desktop acceptance remains outstanding.
 The manual conversion controller is now extracted as a separate module.
 The preceding module extraction passed combined CI at b7dbd69 (123 unit
 cases). The controller move retains the existing command and guard logic;
-its CI and desktop acceptance are pending.
+its CI passed (run 49161963538). The first isolated Fedora 45 VM run
+passed all 20 existing desktop cases in 8.65 seconds at aa554cd; both
+lockfile audits reported zero findings. Additional native and new regression
+scenarios are still pending. See the integration acceptance record.

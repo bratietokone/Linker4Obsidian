@@ -3,7 +3,7 @@
 These are **real Obsidian** smoke tests, not Obsidian API mocks.
 They cover Linker activation, native settings, Wiki-link conversion,
 automatic/manual YouTube behavior, external-link dialogs and Reading View,
-trusted keyboard input, plugin lifecycle, and an isolated clipboard experiment.
+trusted keyboard input, plugin lifecycle, and controlled paste-event fixtures.
 
 ## Requirements
 
@@ -44,12 +44,17 @@ command -v obsidian; do not point the suite at your everyday Obsidian session.
 ## Scope / limitations
 
 - These checks exercise the actual Obsidian renderer and editor APIs,
-  including trusted keyboard text entry and a synthetic Obsidian workspace paste
-  event. The new clipboard suite tests **Mod+V** through the desktop input
-  pipeline while substituting a **test-owned in-memory clipboard** for the
-  browser/Electron clipboard APIs; it restores those APIs in `finally` and
-  does not deliberately read or overwrite the user's system clipboard.
-  This is not a full OS clipboard interoperability test.
+  including trusted keyboard text entry and **controlled Obsidian workspace
+  paste events** with explicit `DataTransfer` fixture text. They do **not**
+  issue an OS-level paste shortcut and do **not** read the system clipboard.
+  The event fixture is not equivalent to a real Ctrl+V operation.
+- **Security note (2026-12-13):** A previous experimental test used trusted
+  `Mod+V` with `useInMemoryClipboard`. On Fedora, native paste bypassed
+  the test's clipboard API substitution and pasted the *actual* user clipboard.
+  That unsafe shortcut test was removed. Never run OS-level paste shortcuts
+  on the normal desktop just because a renderer/Electron clipboard mock exists.
+  To test genuine Ctrl+V later, isolate the clipboard at the compositor/display
+  session boundary and verify that isolation separately.
 - They do not open external files in a system application: those safety cases
   remain in tests/external-links.test.cjs and require a separate native test.
 - Telegram Sync integration is out of scope here; issue #15 will be discussed
@@ -57,8 +62,8 @@ command -v obsidian; do not point the suite at your everyday Obsidian session.
 - E2E is **opt-in and local**. GitHub Actions still runs the fast unit and
   mocked integration tests but does not open Obsidian on shared runners.
 - On 2026-12-13, the original 18 E2E scenarios passed in both hidden and
-  visible Fedora Obsidian AppImage runs. The new in-memory clipboard scenarios
-  are experimental until separately verified on Fedora.
+  visible Fedora Obsidian AppImage runs. The two new controlled-paste scenarios
+  require another local run before being considered verified.
 
 Run existing fast tests separately:
 
@@ -70,15 +75,21 @@ Dependencies in tests/e2e/package.json are pinned; initial setup uses
 --no-package-lock. A reproducible nested lockfile can be added later. Running
 npm run test:e2e no longer updates or reinstalls dependencies.
 
-## Clipboard E2E scenarios (experimental)
+## Controlled paste E2E scenarios
 
-The `clipboard.e2e.test.mjs` file checks automatic YouTube on/off while
-pressing `Mod+V` with a test-only in-memory clipboard. This does not open
-files or operate on a real user vault. Run just these scenarios with:
+The `clipboard.e2e.test.mjs` file exercises the plugin's registered
+`editor-paste` handler with explicitly supplied `DataTransfer` data.
+When automatic YouTube embedding is enabled, the handler prevents default
+paste and inserts the embed. When it is disabled, the handler leaves the
+event and document unchanged; a synthetic event does not trigger browser
+default insertion.
+
+These tests do not read or write the OS clipboard. Run just these cases with:
 
     npm run build
     node scripts/prepare-e2e.cjs
-    OBSIDIAN_E2E_VISIBLE=1 npm --prefix tests/e2e test -- -t "isolated clipboard"
+    OBSIDIAN_E2E_VISIBLE=1 npm --prefix tests/e2e test -- -t "controlled paste"
 
-If the desktop shortcut cannot read the substituted clipboard, the test should
-fail rather than silently fall back to mutating the system clipboard.
+Do not add `pressKey({ key: 'v', modifiers: ['Mod'] })` or similar native
+paste shortcuts unless an independently isolated clipboard display session
+has been set up and verified.

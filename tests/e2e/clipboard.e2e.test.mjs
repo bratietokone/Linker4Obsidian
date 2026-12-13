@@ -5,7 +5,11 @@ import { getTemporaryVault } from 'obsidian-integration-testing/vitest-global-se
 const VIDEO = 'https://youtu.be/dQw4w9WgXcQ';
 const EMBED = '![](https://www.youtube.com/watch?v=dQw4w9WgXcQ)';
 
-describe('Linker: real paste shortcut with an isolated clipboard', () => {
+// SECURITY: Do not press Mod+V/Ctrl+V in the user's desktop session. On Fedora,
+// native Electron/Chromium paste bypassed useInMemoryClipboard() and read the
+// user's *actual* system clipboard in the 2026-12-13 local E2E run.
+// DataTransfer and ClipboardEvent below contain ONLY explicit test fixtures.
+describe('Linker: controlled paste events with fixture data', () => {
   const vault = getTemporaryVault();
   const run = (callback, input) => evalInObsidian({
     vaultPath: vault.path,
@@ -13,60 +17,15 @@ describe('Linker: real paste shortcut with an isolated clipboard', () => {
     input
   });
 
-  // These cases intentionally exercise Obsidian/CodeMirror's genuine key and
-  // paste event path, rather than calling workspace.trigger('editor-paste').
-  // The harness redirects both browser and Electron clipboard APIs to a
-  // per-test in-memory clipboard; it must always be restored in finally.
-  it('embeds a YouTube URL pasted with Mod+V when automatic handling is on', async () => {
-    const result = await run(async ({
-      app, obsidianModule,
-      lib: { pressKey, useInMemoryClipboard, waitUntil },
-      url, embed
-    }) => {
+  it('handles a YouTube paste event when automatic embedding is enabled', async () => {
+    const result = await run(async ({ app, obsidianModule, url }) => {
       const plugin = app.plugins.plugins.linker;
       plugin.settings.automaticWiki = false;
       plugin.settings.automaticYouTube = true;
       plugin.settings.pasteYouTube = true;
       await plugin.saveSettings();
 
-      const file = await app.vault.create('e2e-clipboard-youtube-on.md', '');
-      const leaf = app.workspace.getLeaf(false);
-      await leaf.openFile(file);
-      const view = app.workspace.getActiveViewOfType(obsidianModule.MarkdownView);
-      if (!view) throw new Error('No active Markdown editor');
-      await view.setState({ ...view.getState(), file: file.path, mode: 'source' },
-        { history: false });
-      view.editor.focus();
-
-      const clipboard = useInMemoryClipboard({ text: url });
-      try {
-        await pressKey({ key: 'v', modifiers: ['Mod'] });
-        await waitUntil({
-          message: 'Mod+V did not paste and embed the YouTube URL',
-          predicate: () => view.editor.getValue() === embed
-        });
-        return { value: view.editor.getValue(), clipboardText: clipboard.text };
-      } finally {
-        clipboard.restore();
-      }
-    }, { url: VIDEO, embed: EMBED });
-
-    expect(result).toEqual({ value: EMBED, clipboardText: VIDEO });
-  });
-
-  it('keeps pasted YouTube URL unchanged with automatic handling disabled', async () => {
-    const result = await run(async ({
-      app, obsidianModule,
-      lib: { pressKey, useInMemoryClipboard, waitUntil },
-      url
-    }) => {
-      const plugin = app.plugins.plugins.linker;
-      plugin.settings.automaticWiki = false;
-      plugin.settings.automaticYouTube = true;
-      plugin.settings.pasteYouTube = false;
-      await plugin.saveSettings();
-
-      const file = await app.vault.create('e2e-clipboard-youtube-off.md', '');
+      const file = await app.vault.create('e2e-controlled-paste-youtube-on.md', '');
       await app.workspace.getLeaf(false).openFile(file);
       const view = app.workspace.getActiveViewOfType(obsidianModule.MarkdownView);
       if (!view) throw new Error('No active Markdown editor');
@@ -74,19 +33,55 @@ describe('Linker: real paste shortcut with an isolated clipboard', () => {
         { history: false });
       view.editor.focus();
 
-      const clipboard = useInMemoryClipboard({ text: url });
-      try {
-        await pressKey({ key: 'v', modifiers: ['Mod'] });
-        await waitUntil({
-          message: 'Mod+V did not paste the literal YouTube URL',
-          predicate: () => view.editor.getValue() === url
-        });
-        return { value: view.editor.getValue(), clipboardText: clipboard.text };
-      } finally {
-        clipboard.restore();
-      }
+      const fixture = new DataTransfer();
+      fixture.setData('text/plain', url);
+      const event = new ClipboardEvent('paste', {
+        clipboardData: fixture, bubbles: true, cancelable: true
+      });
+      // Call the real Obsidian workspace paste listener, but never invoke
+      // the native operating-system clipboard shortcut or clipboard APIs.
+      app.workspace.trigger('editor-paste', event, view.editor, view);
+      return {
+        prevented: event.defaultPrevented,
+        fixture: event.clipboardData?.getData('text/plain'),
+        content: view.editor.getValue()
+      };
     }, { url: VIDEO });
 
-    expect(result).toEqual({ value: VIDEO, clipboardText: VIDEO });
+    expect(result).toEqual({ prevented: true, fixture: VIDEO, content: EMBED });
+  });
+
+  it('leaves a YouTube paste event unhandled when automatic embedding is disabled', async () => {
+    const result = await run(async ({ app, obsidianModule, url }) => {
+      const plugin = app.plugins.plugins.linker;
+      plugin.settings.automaticWiki = false;
+      plugin.settings.automaticYouTube = true;
+      plugin.settings.pasteYouTube = false;
+      await plugin.saveSettings();
+
+      const file = await app.vault.create('e2e-controlled-paste-youtube-off.md', '');
+      await app.workspace.getLeaf(false).openFile(file);
+      const view = app.workspace.getActiveViewOfType(obsidianModule.MarkdownView);
+      if (!view) throw new Error('No active Markdown editor');
+      await view.setState({ ...view.getState(), file: file.path, mode: 'source' },
+        { history: false });
+      view.editor.focus();
+
+      const fixture = new DataTransfer();
+      fixture.setData('text/plain', url);
+      const event = new ClipboardEvent('paste', {
+        clipboardData: fixture, bubbles: true, cancelable: true
+      });
+      app.workspace.trigger('editor-paste', event, view.editor, view);
+      // A synthetic workspace event does NOT perform browser-default paste.
+      // Unhandled here means the plugin must not prevent the event or insert.
+      return {
+        prevented: event.defaultPrevented,
+        fixture: event.clipboardData?.getData('text/plain'),
+        content: view.editor.getValue()
+      };
+    }, { url: VIDEO });
+
+    expect(result).toEqual({ prevented: false, fixture: VIDEO, content: '' });
   });
 });

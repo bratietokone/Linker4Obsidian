@@ -37,6 +37,14 @@ hook location (only if you had no previous local override):
 
 Hooks are local, opt-in, and bypassable. CI remains a separate layer.
 
+To exercise the real hook with synthetic data in a disposable repository:
+
+    bash tests/security-hook.test.sh
+
+This requires Git, Gitleaks, Bash and OpenSSL. CI runs the same test using
+its existing pinned scanner container. No real private values or test
+credentials are committed, and the fixture repository is removed on exit.
+
 ### Optional private-data checks
 
 Store literal values in a local file, not in this public repository.

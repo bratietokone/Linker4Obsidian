@@ -107,5 +107,7 @@ same-line edit envelope: use confirmed exact transformation edits instead.
 CI 49172220222 and all 26 desktop cases passed at 1055e56 (8.39 s).
 A07 correction accepted. Added three whole-vault native scenarios (apply,
 cancel and stale closed note), using an isolated attachment extension and
-checking that the preview contains only the intended fixtures. CI and
-29-case desktop acceptance pending.
+checking that the preview contains only the intended fixtures. CI
+49172615045 and all 29 desktop cases passed at b49913b (9.89 s).
+Separate opt-in native clipboard suite added; two scenarios pending.
+Actual file picker/open/reveal still require native checks.

@@ -158,3 +158,28 @@ These tests do not read or write the OS clipboard. Run just these cases with:
 Do not add `pressKey({ key: 'v', modifiers: ['Mod'] })` or similar native
 paste shortcuts unless an independently isolated clipboard display session
 has been set up and verified.
+
+## Dedicated VM native clipboard checks
+
+The ordinary 29-case suite remains clipboard-independent. A separate
+`test:e2e:native` command now checks real Ctrl+V with embedding on/off.
+Only use a disposable Linux Wayland VM with **shared clipboard disabled**,
+no personal vaults, no shared folders, and an unlocked graphical session.
+Virtualization detection and environment flags do not verify isolation:
+the operator must check the VM settings first. Do not use a normal desktop
+or CI. This command replaces the VM clipboard with synthetic fixture data
+and clears it afterwards; it does not preserve prior contents.
+
+Install the Fedora package `wl-clipboard` in the test VM if missing.
+With the graphical session environment available, run:
+
+    LINKER_NATIVE_VM_TESTS=1 OBSIDIAN_E2E_VISIBLE=1 npm run test:e2e:native
+
+The native config checks explicit opt-in, VM detection, Wayland environment,
+visible mode and wl-clipboard tools. The suite writes and verifies the
+fixture before issuing a trusted paste shortcut, rejects unexpected paste
+payloads at the renderer capture phase, and asserts only fixture equality.
+Ordinary tests still prohibit native paste shortcuts. CI checks the new
+files' syntax only. Native acceptance is pending. Actual OS file picker
+and shell launch/reveal will be checked separately with harmless fixtures;
+no need to build a desktop automation framework for a few manual checks.

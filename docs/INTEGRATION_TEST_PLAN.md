@@ -116,11 +116,20 @@ Final A07 correction uses exact validated edits in open notes for both manual
 commands, with same-line disjoint regression and one additional desktop case.
 CI 49172220222 and 26/26 desktop cases passed at 1055e56 in 8.39 s.
 
-## Whole-vault desktop acceptance (pending)
+## Whole-vault desktop acceptance (2026-12-13 UTC)
 
 Three additional real Obsidian cases exercise the confirmation UI, open
 editor and closed file writes, cancel without writes, fenced code protection,
 and stale closed-note rejection after preview. A unique fixture extension
 and exact preview counts guard against modifying unrelated fixture notes.
-No runtime code or dependency changes. Expect 29 tests in six suites.
+No runtime code or dependency changes. CI 49172615045 passed at b49913b;
+6/6 suites, 29/29 desktop tests in 9.89 s.
 Native clipboard/picker/shell and OS/version coverage remain separate.
+
+## Native clipboard acceptance (pending)
+
+Dedicated opt-in Linux Wayland VM config, excluded from ordinary E2E.
+Operator must confirm no shared clipboard or private data. The suite
+writes only its fixture, verifies it, guards the trusted paste event and
+clears the disposable clipboard. Expect 2 additional native-only cases;
+no production code or dependency changes.

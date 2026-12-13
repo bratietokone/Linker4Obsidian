@@ -107,3 +107,7 @@ acceptance steps or explicitly defer them before merging.
 A07 exact manual same-line edits passed CI 49172220222 and all 26 desktop
 cases at 1055e56. Added three whole-vault desktop cases to address A01/A13;
 acceptance remains pending. Performance scope stays complete.
+
+Whole-vault apply/cancel/stale-note desktop cases passed at b49913b (CI
+49172615045; 29/29 in 9.89 s). A01/A13 bulk native acceptance recorded.
+A separate guarded native clipboard suite is pending acceptance.

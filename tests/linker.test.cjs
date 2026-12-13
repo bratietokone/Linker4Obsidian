@@ -30,6 +30,21 @@ function eq(input, expected, s = defaults, touch) {
   return outcome;
 }
 const tests = [
+  // The domain transformer must load without Obsidian or Electron.
+  () => {
+    const esbuild = require('esbuild');
+    const output = esbuild.buildSync({
+      entryPoints: [path.join(__dirname, '../src/conversion/transform.ts')],
+      bundle: true, platform: 'node', format: 'cjs', write: false, metafile: true
+    });
+    assert.equal(Object.keys(output.metafile.inputs).some(name =>
+      name.includes('node_modules/') || name.endsWith('src/main.ts') ||
+      name.endsWith('src/externalLinks.ts')), false);
+    const isolated = new Module('linker-domain-fixture', module);
+    isolated._compile(output.outputFiles[0].text, 'linker-domain-fixture.cjs');
+    const result = isolated.exports.transformText('[[x.png]]', 'fixture.md', app, defaults);
+    assert.deepEqual(result, {text:'![[x.png]]',changes:1,edits:[{from:0,to:0,insert:'!'}]});
+  },
   // Exact ranges and exact edit coordinates, including adjacent delimiters.
   () => eq('[[a.png]] [[old.png]] [[b.pdf]]', '![[a.png]] [[old.png]] ![[b.pdf]]', defaults,
     [{from:2,to:7},{from:24,to:29}]),

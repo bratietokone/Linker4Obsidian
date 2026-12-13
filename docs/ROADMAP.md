@@ -47,3 +47,11 @@ CI success alone does not establish native or E2E compatibility.
 PRs #27–32 are combined in a dedicated integration candidate for CI and
 isolated desktop acceptance. Individual green CI results are not proof
 of compatibility. See [integration acceptance](INTEGRATION_TEST_PLAN.md).
+
+## Module extraction checkpoint
+
+The integrated CI passed at af143e9 (122 unit cases, all integration suites,
+zero findings in both npm audits). The next candidate extracts Wiki and
+YouTube rules, transformation, translation, settings UI and confirmation UI
+without changing their behavior. See [module boundaries](ARCHITECTURE.md).
+Desktop acceptance remains outstanding.

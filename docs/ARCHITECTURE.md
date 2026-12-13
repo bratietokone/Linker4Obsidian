@@ -1,0 +1,30 @@
+# Module boundaries
+
+Refactoring checkpoint after integration of PRs #27–32. Existing plugin
+entry point and __test exports remain compatible. This step moves code
+without changing link rules, UI, persisted settings or command behavior.
+
+| Module | Responsibility |
+| --- | --- |
+| main.ts | Plugin lifecycle, command registration, manual conversion and editor orchestration |
+| settings/model.ts | Persisted settings validation and types |
+| settings/tab.ts | Native settings UI, narrow host interface |
+| locales/translate.ts | UI locale resolution and interpolation |
+| wiki-links/rules.ts | File extensions and Wiki link classification; narrow metadata resolver |
+| youtube/embed.ts | YouTube URL normalization |
+| conversion/transform.ts | Text and exact edit planning, no UI or vault writes |
+| conversion/plan.ts | Confirmed conversion fingerprints and per-line edits |
+| conversion/confirmation.ts | Preview examples and confirmation dialog |
+| markdown/ | Protected line/document scanning |
+| editor/changes.ts | Shared changed-range and edit types |
+| external-links/ | Local path validation and filesystem opening |
+| externalLinks.ts | External link editor and modal integration |
+| externalPlatform.ts | Electron adapter |
+
+Dependency direction: UI/orchestration calls transformation and path rules,
+not the reverse. The transformation bundle requires no runtime Obsidian,
+Electron or CodeMirror imports; unit tests exercise it independently.
+No new dependencies. Remaining work includes extracting conversion
+orchestration and editor listeners, resolving the originating editor
+(A06), reviewing popout event handling, performance measurements and
+desktop acceptance. No claim of complete Markdown coverage.

@@ -1,5 +1,5 @@
 import type { LanguagePreference } from '../locales';
-import type { ExternalFormat, ExternalOpenMode } from '../externalLinks';
+import type { ExternalFormat, ExternalOpenMode } from '../external-links/paths';
 
 export type Behavior = 'link' | 'embed';
 export type Category = 'markdown' | 'image' | 'pdf' | 'video' | 'audio' | 'other';

@@ -30,6 +30,83 @@ function eq(input, expected, s = defaults, touch) {
   return outcome;
 }
 const tests = [
+  // Exact ranges and exact edit coordinates, including adjacent delimiters.
+  () => eq('[[a.png]] [[old.png]] [[b.pdf]]', '![[a.png]] [[old.png]] ![[b.pdf]]', defaults,
+    [{from:2,to:7},{from:24,to:29}]),
+  () => eq('[[a.png]] [[b.pdf]]', '[[a.png]] [[b.pdf]]', defaults, {from:9,to:10}),
+  () => eq('[[a.png]]', '[[a.png]]', defaults, []),
+  () => eq('[[a.png]]', '[[a.png]]', defaults, {from:3,to:3}),
+  () => {
+    const input = '[[a.png]]\nunchanged\n[[b.pdf]]';
+    const out = transform(input,defaults,[{from:2,to:7},{from:22,to:27}]);
+    assert.deepEqual(out.edits,[{from:0,to:0,insert:'!'},{from:20,to:20,insert:'!'}]);
+    const {EditorState} = require('@codemirror/state');
+    const state = EditorState.create({doc:input});
+    assert.equal(state.update({changes:out.edits}).state.doc.toString(),out.text);
+  },
+  () => {
+    const input = '  https://youtu.be/dQw4w9WgXcQ  ';
+    const out = transform(input);
+    assert.deepEqual(out.edits,[{from:2,to:input.length-2,insert:'![](https://www.youtube.com/watch?v=dQw4w9WgXcQ)'}]);
+  },
+  () => {
+    const input = '[[a.png]]\r\n[[old.png]]\r\n[[b.pdf]]';
+    const last = input.lastIndexOf('[[');
+    const out = transform(input,defaults,[{from:2,to:7},{from:last+2,to:last+7}]);
+    assert.equal(out.text,'![[a.png]]\r\n[[old.png]]\r\n![[b.pdf]]');
+    assert.deepEqual(out.edits,[{from:0,to:0,insert:'!'},{from:last,to:last,insert:'!'}]);
+  },
+
+  // Indented marker and continuation-fence regressions.
+  () => eq("    - [[x.pdf]]\n[[x.pdf]]", "    - [[x.pdf]]\n![[x.pdf]]"),
+  () => eq("    > [[x.pdf]]\n[[x.pdf]]", "    > [[x.pdf]]\n![[x.pdf]]"),
+  () => eq(">     - [[x.pdf]]\n> [[x.pdf]]", ">     - [[x.pdf]]\n> ![[x.pdf]]"),
+  () => eq("-     [[x.pdf]]\n[[x.pdf]]", "-     [[x.pdf]]\n![[x.pdf]]"),
+  () => eq("- item\n    ```md\n  [[x.pdf]]\n    ```\n[[x.pdf]]", "- item\n    ```md\n  [[x.pdf]]\n    ```\n![[x.pdf]]"),
+  () => eq("1. item\n     ~~~\n   [[x.pdf]]\n     ~~~\n[[x.pdf]]", "1. item\n     ~~~\n   [[x.pdf]]\n     ~~~\n![[x.pdf]]"),
+  () => eq("> - item\n>     ```\n>   [[x.pdf]]\n>     ```\n[[x.pdf]]", "> - item\n>     ```\n>   [[x.pdf]]\n>     ```\n![[x.pdf]]"),
+  () => eq("- item\n    ```\n  [[x.pdf]]\n- [[x.pdf]]", "- item\n    ```\n  [[x.pdf]]\n- ![[x.pdf]]"),
+  () => eq("- item\n\n[[x.pdf]]", "- item\n\n![[x.pdf]]"),
+  // Shared block protection and multiline code-span regressions.
+  () => eq("    [[x.pdf]]\n[[x.pdf]]", "    [[x.pdf]]\n![[x.pdf]]"),
+  () => eq("\t[[x.pdf]]\n[[x.pdf]]", "\t[[x.pdf]]\n![[x.pdf]]"),
+  () => eq("- item\n    [[x.pdf]]\n\n[[x.pdf]]", "- item\n    [[x.pdf]]\n\n![[x.pdf]]"),
+  () => eq("> ```md\n> [[x.pdf]]\n> ```\n[[x.pdf]]", "> ```md\n> [[x.pdf]]\n> ```\n![[x.pdf]]"),
+  () => eq("> > ~~~\n> > [[x.pdf]]\n> > ~~~\n> [[x.pdf]]", "> > ~~~\n> > [[x.pdf]]\n> > ~~~\n> ![[x.pdf]]"),
+  () => eq("> ```\n> [[x.pdf]]\n[[x.pdf]]", "> ```\n> [[x.pdf]]\n![[x.pdf]]"),
+  () => eq("- ```md\n  [[x.pdf]]\n  ```\n[[x.pdf]]", "- ```md\n  [[x.pdf]]\n  ```\n![[x.pdf]]"),
+  () => eq("1. ```\n   [[x.pdf]]\n   ```\n[[x.pdf]]", "1. ```\n   [[x.pdf]]\n   ```\n![[x.pdf]]"),
+  () => eq("> - ```\n>   [[x.pdf]]\n>   ```\n[[x.pdf]]", "> - ```\n>   [[x.pdf]]\n>   ```\n![[x.pdf]]"),
+  () => eq("- ```\n  [[x.pdf]]\n- [[x.pdf]]", "- ```\n  [[x.pdf]]\n- ![[x.pdf]]"),
+  () => eq("```\n[[x.pdf]]\n````\n[[x.pdf]]", "```\n[[x.pdf]]\n````\n![[x.pdf]]"),
+  () => eq("````\n```\n[[x.pdf]]\n````\n[[x.pdf]]", "````\n```\n[[x.pdf]]\n````\n![[x.pdf]]"),
+  () => eq("prefix `code\n[[x.pdf]]\nend` [[x.pdf]]", "prefix `code\n[[x.pdf]]\nend` ![[x.pdf]]"),
+  () => eq("prefix ``code\n` [[x.pdf]]\nend`` [[x.pdf]]", "prefix ``code\n` [[x.pdf]]\nend`` ![[x.pdf]]"),
+  () => eq("prefix `unclosed\n[[x.pdf]]\n\n[[x.pdf]]", "prefix `unclosed\n[[x.pdf]]\n\n![[x.pdf]]"),
+  () => eq("prefix `unclosed\n- [[x.pdf]]", "prefix `unclosed\n- ![[x.pdf]]"),
+  () => eq("﻿---\nvalue: [[x.pdf]]\n---\n[[x.pdf]]", "﻿---\nvalue: [[x.pdf]]\n---\n![[x.pdf]]"),
+  () => eq("---\n  ---\n[[x.pdf]]\n...\n[[x.pdf]]", "---\n  ---\n[[x.pdf]]\n...\n![[x.pdf]]"),
+  () => eq("+++\n---\n[[x.pdf]]\n+++\n[[x.pdf]]", "+++\n---\n[[x.pdf]]\n+++\n![[x.pdf]]"),
+  () => eq("---\n+++\n[[x.pdf]]\n---\n[[x.pdf]]", "---\n+++\n[[x.pdf]]\n---\n![[x.pdf]]"),
+  () => eq("    ---\n[[x.pdf]]", "    ---\n![[x.pdf]]"),
+  () => eq("%%\n> ```\n[[x.pdf]]\n%%\n[[x.pdf]]", "%%\n> ```\n[[x.pdf]]\n%%\n![[x.pdf]]"),
+  () => eq("`<!--` [[x.pdf]]\n[[x.pdf]]", "`<!--` ![[x.pdf]]\n![[x.pdf]]"),
+  () => eq("```md\r\n[[x.pdf]]\r\n```\r\n[[x.pdf]]", "```md\r\n[[x.pdf]]\r\n```\r\n![[x.pdf]]"),
+  () => eq("- [[x.pdf]]\n> [[x.pdf]]", "- ![[x.pdf]]\n> ![[x.pdf]]"),
+  () => eq("prefix `code\nhttps://youtu.be/dQw4w9WgXcQ\nend`\n[[x.pdf]]", "prefix `code\nhttps://youtu.be/dQw4w9WgXcQ\nend`\n![[x.pdf]]"),
+  () => eq("prefix `code\nhttps://youtu.be/dQw4w9WgXcQ\nend`\nhttps://youtu.be/dQw4w9WgXcQ", "prefix `code\nhttps://youtu.be/dQw4w9WgXcQ\nend`\n![](https://www.youtube.com/watch?v=dQw4w9WgXcQ)"),
+  () => eq("`a [[x.pdf]]` [[x.pdf]]", "`a [[x.pdf]]` ![[x.pdf]]"),
+  // Regression: native comments, consecutive comments, and fence markers inside comments.
+  () => eq("%% [[x.pdf]] %%\n[[x.pdf]]", "%% [[x.pdf]] %%\n![[x.pdf]]"),
+  () => eq("%%\n[[x.pdf]]\n%%\n[[x.pdf]]", "%%\n[[x.pdf]]\n%%\n![[x.pdf]]"),
+  () => eq("%%\n```\n[[x.pdf]]\n%%\n[[x.pdf]]", "%%\n```\n[[x.pdf]]\n%%\n![[x.pdf]]"),
+  () => eq("<!-- done --> <!--\n[[x.pdf]]\n-->\n[[x.pdf]]", "<!-- done --> <!--\n[[x.pdf]]\n-->\n![[x.pdf]]"),
+  () => eq("<!--\n```\n[[x.pdf]]\n-->\n[[x.pdf]]", "<!--\n```\n[[x.pdf]]\n-->\n![[x.pdf]]"),
+  () => eq("`%%` [[x.pdf]]\n[[x.pdf]]", "`%%` ![[x.pdf]]\n![[x.pdf]]"),
+  () => eq("`<!--` [[x.pdf]]\n[[x.pdf]]", "`<!--` ![[x.pdf]]\n![[x.pdf]]"),
+  () => eq("```\n%%\n<!--\n```\n[[x.pdf]]", "```\n%%\n<!--\n```\n![[x.pdf]]"),
+  () => eq("%%\nhttps://youtu.be/dQw4w9WgXcQ\n%%\nhttps://youtu.be/dQw4w9WgXcQ", "%%\nhttps://youtu.be/dQw4w9WgXcQ\n%%\n![](https://www.youtube.com/watch?v=dQw4w9WgXcQ)"),
+  () => eq("%%\r\n[[x.pdf]]\r\n%%\r\n[[x.pdf]]", "%%\r\n[[x.pdf]]\r\n%%\r\n![[x.pdf]]"),
   () => eq('[[Notes/My note]]', '[[Notes/My note]]'),
   () => eq('[[note.md|Name]]', '[[note.md|Name]]'),
   () => eq('[[pic]]', '![[pic]]'),

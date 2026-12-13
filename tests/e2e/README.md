@@ -93,28 +93,48 @@ To audit the E2E lockfile separately (requires network):
 
 ## E2E dependency security
 
-The 2026-12-13 audit of the nested lockfile reported 21 affected dependency
-entries (12 high, 9 moderate), including transitive basic-ftp, extract-zip,
-deepmerge-ts, css-what, glob and minimatch. This is a dated snapshot, not an
-allowlist. The suggested forced remediation downgraded
-obsidian-integration-testing from 19.0.0 to 1.2.1; do not apply it blindly.
-No compatible complete remediation was established by that audit.
+The initial 2026-12-13 nested lockfile audit reported 21 affected dependency
+entries (12 high, 9 moderate). The maintainer's experimental updated lockfile
+reported zero known vulnerabilities and passed npm ci --dry-run. The updated
+tree removes extract-zip and reduces registry packages from 355 to 290.
+The existing 20-test desktop pass predates these dependency changes;
+compatibility of the updated tree must be validated before merging.
 
-In particular, extract-zip has archive extraction path traversal advisories
-(GHSA-jmr9-qjv8-65gv and GHSA-7pqw-9j4j-h8q3). A separate Obsidian profile
-and vault do not sandbox the test runner or its dependencies. Prefer a
+Temporary npm overrides in the nested manifest:
+- obsidian-integration-testing -> webdriverio 9.32.0: updates the WDIO family,
+  deepmerge-ts and archiver without downgrading the harness.
+- @wdio/utils -> @puppeteer/browsers 3.3.2: removes the older browser helper,
+  extract-zip and the old proxy/FTP chain.
+- puppeteer-core 26.1.0: retains the harness's original Puppeteer version and
+  prevents npm selecting a second, vulnerable version for WDIO's optional peer.
+- @wdio/config -> glob 14.0.8: fixes vulnerable glob and its dependency chain.
+- readdir-glob -> minimatch ^11.0.13: resolves the remaining minimatch findings.
+- chromium-bidi -> zod ^4.6.6: keeps the patched Zod release.
+- css-what 8.1.0: resolves selector parser advisories in Cheerio's tree.
+
+Several overrides cross upstream major-version or peer ranges (especially
+Puppeteer, glob, minimatch, and the ESM-only css-what). A successful audit
+does not establish runtime compatibility. Reassess overrides on every
+harness upgrade, remove them when upstream ranges permit, and do not use
+forced audit downgrades or bypass peer resolution.
+
+Before accepting the updated dependencies, install from the nested lockfile
+in a dedicated test VM, run the lockfile audit and check, and run all 20 real
+Obsidian E2E cases. Check Cheerio's selector compatibility independently:
+from tests/e2e after setup, run
+
+    node --input-type=module -e 'import {load} from "cheerio"; import assert from "node:assert/strict"; const $ = load("<ul><li class=x>one</li><li>two</li></ul>"); assert.equal($("ul > li.x").text(),"one"); assert.equal($("li:first-child").text(),"one"); assert.equal($("li:not(.x)").text(),"two");'
+
+A separate Obsidian profile and vault are not a security sandbox. Prefer a
 disposable dedicated test VM without personal vaults, credentials, shared
-home directories or clipboard integration for future desktop runs. Use only
-trusted Obsidian binaries and synthetic fixtures; avoid untrusted archives,
-remote inputs and proxy configuration. Run without elevated privileges.
-If VM isolation is unavailable, defer optional desktop tests rather than
-assuming a temporary profile protects the host.
+home directories or clipboard integration even when audits report zero.
+Use trusted binaries and synthetic fixtures, without elevated privileges.
+Never run OS-level paste shortcuts on an ordinary desktop.
 
 CI audits the nested lockfile separately without installing or running the
 E2E harness. Both audit reports are retained in the existing dependency-audit
 artifact. Findings are advisory and visible; a successful CI is not evidence
-of zero vulnerabilities. Reassess upstream updates and compatible dependency
-changes, validate the lockfile, and rerun the desktop tests in isolation.
+of zero vulnerabilities or desktop compatibility.
 
 ## Controlled paste E2E scenarios
 

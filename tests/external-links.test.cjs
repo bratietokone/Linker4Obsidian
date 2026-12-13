@@ -78,6 +78,60 @@ const t = (key, params={}) => key + (params.path || '');
   assert.equal(__test.resolveExternalTarget('https://example.com/a'), null);
   assert.equal(__test.resolveExternalTarget('file:///tmp/My%20Report.pdf'), '/tmp/My Report.pdf');
 
+  // Test the pure path boundary on both path grammars without using a
+  // Windows shell or changing the running process's platform.
+  const pathModule = path.join(base, 'path-rules.cjs');
+  require('esbuild').buildSync({
+    entryPoints: [path.join(__dirname, '../src/external-links/paths.ts')],
+    bundle: true, platform: 'node', format: 'cjs', outfile: pathModule
+  });
+  const {normalizeLocalPath} = require(pathModule);
+  for (const input of ['C:\\Data\\report.pdf','C:/Data/report.pdf','D:\\']) {
+    assert.equal(normalizeLocalPath(input,'win32'),path.win32.normalize(input));
+  }
+  for (const input of ['C:report.pdf','\\report.pdf','/report.pdf','\\\\server\\share\\x',
+    '//server/share/x','\\/server/share/x','\\\\?\\C:\\x','\\\\.\\NUL',
+    'C:\\Data\\file.pdf:stream','C:\\Data\\CON.txt','C:\\Data\\NUL',
+    'C:\\Data\\COM1.pdf','C:\\Data\\LPT².txt','C:\\Data\\file.pdf.','C:\\Data\\name ',
+    'C:\\Data\\x?y','C:\\Data\\x\0y']) {
+    assert.equal(normalizeLocalPath(input,'win32'),null,input);
+  }
+  for (const input of ['relative.pdf','//remote/share/x','/tmp/x\0y','/tmp/x\ny']) {
+    assert.equal(normalizeLocalPath(input,'linux'),null,input);
+  }
+  assert.equal(normalizeLocalPath('/tmp/a\\b.pdf','linux'),'/tmp/a\\b.pdf');
+
+  // Round trips of unusual but valid POSIX filenames. These are link strings,
+  // not files opened on the user's system.
+  for (const filename of ['/tmp/A # 100% [x]| report.pdf','/tmp/a\\b.pdf','/tmp/end ',
+    '/tmp/\x60code\x60.pdf','/tmp/ä 中.pdf']) {
+    const wiki = __test.createExternalLink(filename,'Fixture','wiki');
+    const target = __test.readExternalLinkFromWiki(wiki.slice(2,-2)).target;
+    assert.equal(__test.resolveExternalTarget(target),filename);
+    const markdownLink = __test.createExternalLink(filename,'Fixture','markdown');
+    assert.equal(__test.resolveExternalTarget(markdownLink.match(/<([^>]+)>/)[1]),filename);
+  }
+  for (const input of ['//remote/share/x','relative.pdf','/tmp/x\0y','/tmp/x\ny']) {
+    for (const format of ['wiki','markdown']) assert.throws(()=>__test.createExternalLink(input,'Fixture',format));
+  }
+  assert.equal(__test.resolveExternalTarget('file:///tmp/x\ny'),null);
+
+  // A harmless symlink opens its checked real target; special files do not
+  // reach Electron. All fixtures are local and shell methods remain mocked.
+  const documentLink = path.join(base,'document-link.pdf');
+  fs.symlinkSync(file,documentLink);
+  await __test.openExternalTarget('external:' + documentLink,'open',t);
+  assert.equal(called.open.at(-1),fs.realpathSync(file));
+  const {execFileSync} = require('node:child_process');
+  const fifo = path.join(base,'fixture-fifo');
+  execFileSync('mkfifo',[fifo]);
+  const openCount = called.open.length, revealCount = called.reveal.length;
+  const noticeCount = called.notices.length;
+  for (const mode of ['open','reveal']) await __test.openExternalTarget('external:' + fifo,mode,t);
+  assert.equal(called.open.length,openCount);
+  assert.equal(called.reveal.length,revealCount);
+  assert.equal(called.notices.length,noticeCount+2);
+
   // Source-mode Markdown protected spans must not become clickable widgets.
   const markdown = [
     '---',
@@ -93,6 +147,256 @@ const t = (key, params={}) => key + (params.path || '');
   ].join('\n');
   const rendered = __test.collectRenderableExternalLinks(markdown);
   assert.deepEqual(rendered.map(match => match.label), ['Visible', 'Visible image']);
+
+  const commentMarkdown = [
+    '%% [[external:/tmp/hidden.pdf|Hidden]] %% [[external:/tmp/visible.pdf|Visible]]',
+    '%%',
+    '\x60\x60\x60',
+    '[[external:/tmp/hidden.pdf|Hidden]]',
+    '%%',
+    '<!-- done --> <!--',
+    '[[external:/tmp/hidden.pdf|Hidden]]',
+    '-->',
+    '\x60%%\x60 [[external:/tmp/visible.pdf|Visible after inline code]]',
+    '\x60\x60\x60',
+    '%%',
+    '\x60\x60\x60',
+    '[[external:/tmp/visible.pdf|Visible after fence]]'
+  ].join('\n');
+  const commentLinks = __test.collectRenderableExternalLinks(commentMarkdown);
+  assert.deepEqual(commentLinks.map(link => link.label),
+    ['Visible', 'Visible after inline code', 'Visible after fence']);
+  for (const link of commentLinks) {
+    assert.equal(commentMarkdown.slice(link.from, link.to),
+      '[[external:/tmp/visible.pdf|' + link.label + ']]');
+  }
+
+  // Run the same block-shape regressions against the real external collector.
+  const protectedFixtures = [
+    {
+      "source": "    [[external:/tmp/x.pdf|Visible]]\n[[external:/tmp/x.pdf|Visible]]",
+      "lines": [
+        1
+      ]
+    },
+    {
+      "source": "\t[[external:/tmp/x.pdf|Visible]]\n[[external:/tmp/x.pdf|Visible]]",
+      "lines": [
+        1
+      ]
+    },
+    {
+      "source": "- item\n    [[external:/tmp/x.pdf|Visible]]\n\n[[external:/tmp/x.pdf|Visible]]",
+      "lines": [
+        3
+      ]
+    },
+    {
+      "source": "> ```md\n> [[external:/tmp/x.pdf|Visible]]\n> ```\n[[external:/tmp/x.pdf|Visible]]",
+      "lines": [
+        3
+      ]
+    },
+    {
+      "source": "> > ~~~\n> > [[external:/tmp/x.pdf|Visible]]\n> > ~~~\n> [[external:/tmp/x.pdf|Visible]]",
+      "lines": [
+        3
+      ]
+    },
+    {
+      "source": "> ```\n> [[external:/tmp/x.pdf|Visible]]\n[[external:/tmp/x.pdf|Visible]]",
+      "lines": [
+        2
+      ]
+    },
+    {
+      "source": "- ```md\n  [[external:/tmp/x.pdf|Visible]]\n  ```\n[[external:/tmp/x.pdf|Visible]]",
+      "lines": [
+        3
+      ]
+    },
+    {
+      "source": "1. ```\n   [[external:/tmp/x.pdf|Visible]]\n   ```\n[[external:/tmp/x.pdf|Visible]]",
+      "lines": [
+        3
+      ]
+    },
+    {
+      "source": "> - ```\n>   [[external:/tmp/x.pdf|Visible]]\n>   ```\n[[external:/tmp/x.pdf|Visible]]",
+      "lines": [
+        3
+      ]
+    },
+    {
+      "source": "- ```\n  [[external:/tmp/x.pdf|Visible]]\n- [[external:/tmp/x.pdf|Visible]]",
+      "lines": [
+        2
+      ]
+    },
+    {
+      "source": "```\n[[external:/tmp/x.pdf|Visible]]\n````\n[[external:/tmp/x.pdf|Visible]]",
+      "lines": [
+        3
+      ]
+    },
+    {
+      "source": "````\n```\n[[external:/tmp/x.pdf|Visible]]\n````\n[[external:/tmp/x.pdf|Visible]]",
+      "lines": [
+        4
+      ]
+    },
+    {
+      "source": "prefix `code\n[[external:/tmp/x.pdf|Visible]]\nend` [[external:/tmp/x.pdf|Visible]]",
+      "lines": [
+        2
+      ]
+    },
+    {
+      "source": "prefix ``code\n` [[external:/tmp/x.pdf|Visible]]\nend`` [[external:/tmp/x.pdf|Visible]]",
+      "lines": [
+        2
+      ]
+    },
+    {
+      "source": "prefix `unclosed\n[[external:/tmp/x.pdf|Visible]]\n\n[[external:/tmp/x.pdf|Visible]]",
+      "lines": [
+        3
+      ]
+    },
+    {
+      "source": "prefix `unclosed\n- [[external:/tmp/x.pdf|Visible]]",
+      "lines": [
+        1
+      ]
+    },
+    {
+      "source": "﻿---\nvalue: [[external:/tmp/x.pdf|Visible]]\n---\n[[external:/tmp/x.pdf|Visible]]",
+      "lines": [
+        3
+      ]
+    },
+    {
+      "source": "---\n  ---\n[[external:/tmp/x.pdf|Visible]]\n...\n[[external:/tmp/x.pdf|Visible]]",
+      "lines": [
+        4
+      ]
+    },
+    {
+      "source": "+++\n---\n[[external:/tmp/x.pdf|Visible]]\n+++\n[[external:/tmp/x.pdf|Visible]]",
+      "lines": [
+        4
+      ]
+    },
+    {
+      "source": "---\n+++\n[[external:/tmp/x.pdf|Visible]]\n---\n[[external:/tmp/x.pdf|Visible]]",
+      "lines": [
+        4
+      ]
+    },
+    {
+      "source": "    ---\n[[external:/tmp/x.pdf|Visible]]",
+      "lines": [
+        1
+      ]
+    },
+    {
+      "source": "%%\n> ```\n[[external:/tmp/x.pdf|Visible]]\n%%\n[[external:/tmp/x.pdf|Visible]]",
+      "lines": [
+        4
+      ]
+    },
+    {
+      "source": "`<!--` [[external:/tmp/x.pdf|Visible]]\n[[external:/tmp/x.pdf|Visible]]",
+      "lines": [
+        0,
+        1
+      ]
+    },
+    {
+      "source": "```md\r\n[[external:/tmp/x.pdf|Visible]]\r\n```\r\n[[external:/tmp/x.pdf|Visible]]",
+      "lines": [
+        3
+      ]
+    },
+    {
+      "source": "- [[external:/tmp/x.pdf|Visible]]\n> [[external:/tmp/x.pdf|Visible]]",
+      "lines": [
+        0,
+        1
+      ]
+    },
+    {
+      "source": "prefix `code\nhttps://youtu.be/dQw4w9WgXcQ\nend`\n[[external:/tmp/x.pdf|Visible]]",
+      "lines": [
+        3
+      ]
+    }
+  ];
+  protectedFixtures.push(...[
+    {
+      "source": "    - [[external:/tmp/x.pdf|Visible]]\n[[external:/tmp/x.pdf|Visible]]",
+      "lines": [
+        1
+      ]
+    },
+    {
+      "source": "    > [[external:/tmp/x.pdf|Visible]]\n[[external:/tmp/x.pdf|Visible]]",
+      "lines": [
+        1
+      ]
+    },
+    {
+      "source": ">     - [[external:/tmp/x.pdf|Visible]]\n> [[external:/tmp/x.pdf|Visible]]",
+      "lines": [
+        1
+      ]
+    },
+    {
+      "source": "-     [[external:/tmp/x.pdf|Visible]]\n[[external:/tmp/x.pdf|Visible]]",
+      "lines": [
+        1
+      ]
+    },
+    {
+      "source": "- item\n    ```md\n  [[external:/tmp/x.pdf|Visible]]\n    ```\n[[external:/tmp/x.pdf|Visible]]",
+      "lines": [
+        4
+      ]
+    },
+    {
+      "source": "1. item\n     ~~~\n   [[external:/tmp/x.pdf|Visible]]\n     ~~~\n[[external:/tmp/x.pdf|Visible]]",
+      "lines": [
+        4
+      ]
+    },
+    {
+      "source": "> - item\n>     ```\n>   [[external:/tmp/x.pdf|Visible]]\n>     ```\n[[external:/tmp/x.pdf|Visible]]",
+      "lines": [
+        4
+      ]
+    },
+    {
+      "source": "- item\n    ```\n  [[external:/tmp/x.pdf|Visible]]\n- [[external:/tmp/x.pdf|Visible]]",
+      "lines": [
+        3
+      ]
+    },
+    {
+      "source": "- item\n\n[[external:/tmp/x.pdf|Visible]]",
+      "lines": [
+        2
+      ]
+    }
+  ]);
+  for (const fixture of protectedFixtures) {
+    const links = __test.collectRenderableExternalLinks(fixture.source);
+    assert.deepEqual(links.map(link => fixture.source.slice(0, link.from).split('\n').length - 1), fixture.lines, fixture.source);
+    for (const link of links) {
+      assert.equal(fixture.source.slice(link.from, link.to), '[[external:/tmp/x.pdf|Visible]]');
+    }
+  }
+  assert.deepEqual(__test.collectRenderableExternalLinks('\\[[external:/tmp/x.pdf|Escaped]]'), []);
+  assert.deepEqual(__test.collectRenderableExternalLinks('[[external:/tmp/x.pdf|A `literal` label]]'), []);
 
   // A state-level decoration provider must rebuild in BOTH directions,
   // even without doc/selection changes. The view's actual DOM is tested in E2E.
@@ -141,6 +445,18 @@ const t = (key, params={}) => key + (params.path || '');
 
   // A native chooser may not exist; still preserve manual entry as a fallback.
   assert.equal(await __test.pickLocalPath('file'), null);
+  electron.remote = {dialog:{showOpenDialog:async()=>{throw Error('fixture rejection');}}};
+  assert.equal(await __test.pickLocalPath('file'),null);
+  electron.remote.dialog.showOpenDialog = async()=>({canceled:false,filePaths:[42]});
+  assert.equal(await __test.pickLocalPath('file'),null);
+  electron.remote.dialog.showOpenDialog = async()=>({canceled:true,filePaths:[]});
+  assert.equal(await __test.pickLocalPath('directory'),null);
+  electron.remote.dialog.showOpenDialog = async options=>{
+    assert.deepEqual(options.properties,['openFile']);
+    return {canceled:false,filePaths:[file]};
+  };
+  assert.equal(await __test.pickLocalPath('file'),file);
+  delete electron.remote;
 
   console.log('External opening, safety and editor-refresh regression checks passed.');
 })().catch(error => { console.error(error); process.exitCode = 1; })

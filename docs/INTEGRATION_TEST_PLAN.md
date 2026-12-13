@@ -1,0 +1,51 @@
+# Integrated code-audit acceptance
+
+Integration of independently CI-tested PRs #27–32. Do not merge this branch
+into main or publish a release before the maintainer's explicit approval
+and isolated desktop acceptance. All original PRs remain open.
+
+| PR | Scope |
+| --- | --- |
+| #27 | E2E dependency remediation |
+| #28 | Shared Markdown protection |
+| #29 | Runtime settings validation |
+| #30 | External path handling and platform boundary |
+| #31 | Confirmed conversion plans |
+| #32 | Disjoint automatic editor changes |
+
+Conflicts resolved in main.ts, externalLinks.ts and the three existing
+test files, retaining the behavior and test additions from both sides.
+Other changed files are copied verbatim from their reviewed PR heads.
+The root package script adds the conversion suite; the E2E manifest and
+lockfile are exactly those of #27. No version bump.
+
+## CI before desktop acceptance
+
+Run the standard CI workflow on the combined tree. Expect 122 unit tests
+(68 baseline + 47 Markdown + 7 editor changes), integration including
+settings and real CodeMirror state, external-path/Markdown regressions,
+conversion race/cancellation tests, security hooks, both npm audits,
+lockfile checks and reproducible build. CI does not launch Obsidian.
+
+## Dedicated desktop VM
+
+Use a fresh disposable test user/profile/vault, no shared clipboard,
+shared folders, personal data or account credentials. Node 22 supported
+by the dependency tree (>=22.13); install Obsidian and graphical session.
+Check the E2E README for harness preparation and exact smoke command.
+
+1. Clean root npm ci, build, typecheck, lint, test and validate.
+2. npm run test:e2e:setup; npm run test:e2e:check; audit both lockfiles.
+3. Run the Cheerio smoke check documented in tests/e2e/README.md.
+4. OBSIDIAN_E2E_VISIBLE=1 npm run test:e2e; record 20/20 or investigate.
+5. Exercise actual clipboard only with synthetic contents and isolation;
+   test native file picker/open/reveal using benign fixture files.
+6. Verify Markdown protected cases, normal conversions, multiple selections,
+   Undo/Redo, changed preview, cancellation and open/closed vault notes.
+7. Confirm settings migration/reload, external format switch and locales.
+8. Preserve logs free of personal data. Add reproducible regression tests
+   for failures before approval.
+
+Windows/macOS native behavior, complex Markdown renderer semantics,
+multi-window/editor identity and measured performance remain separate
+review items. Passing Linux desktop tests is not cross-platform certification.

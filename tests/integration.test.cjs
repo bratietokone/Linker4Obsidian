@@ -122,7 +122,7 @@ const app = {
     iterChanges(callback) { callback(2, 2, 2, 11, {toString:()=> 'photo.png'}); }
   }});
   await Promise.resolve();
-  assert.deepEqual(patch, {from:0,to:0,insert:'!'});
+  assert.deepEqual(patch, [{from:0,to:0,insert:'!'}]);
 
   // Paste an entire valid YouTube URL into a blank Markdown note.
   let pasted = null, prevented = false;
@@ -168,7 +168,8 @@ const app = {
       iterChanges(callback) { callback(0, 0, start, end, {toString:() => inserted}); }
     }});
     await Promise.resolve();
-    return patch ? text.slice(0, patch.from) + patch.insert + text.slice(patch.to) : text;
+    return patch ? require('@codemirror/state').EditorState.create({doc:text})
+      .update({changes:patch}).state.doc.toString() : text;
   }
 
   assert.equal(await simulateEditorTyping(url), expectedEmbed);
@@ -176,6 +177,35 @@ const app = {
   assert.equal(await simulateEditorTyping(url, 'Q', url.length - 1, url.length), url);
   // Once the user finishes typing with whitespace, auto conversion may run.
   assert.equal(await simulateEditorTyping(url + ' ', ' ', url.length, url.length + 1), expectedEmbed + ' ');
+
+  // Simulate real disjoint CodeMirror edits and inspect the dispatched
+  // transaction, not just the resulting text.
+  async function simulateChanges(before, changes) {
+    const {EditorState} = require('@codemirror/state');
+    const state = EditorState.create({doc:before});
+    const tx = state.update({changes});
+    let dispatched = null;
+    const view = {hasFocus:true,state:tx.state,dispatch(spec){dispatched=spec.changes;}};
+    updateCallback({docChanged:true,view,state:tx.state,changes:tx.changes});
+    await Promise.resolve();
+    return {text:dispatched ? tx.state.update({changes:dispatched}).state.doc.toString() : tx.state.doc.toString(),dispatched};
+  }
+  const between = '[[a]] [[old.png]] [[b]]';
+  const multi = await simulateChanges(between,[
+    {from:3,insert:'.png'},{from:between.lastIndexOf(']]'),insert:'.pdf'}]);
+  assert.equal(multi.text,'![[a.png]] [[old.png]] ![[b.pdf]]');
+  assert.deepEqual(multi.dispatched,[{from:0,to:0,insert:'!'},{from:'[[a.png]] [[old.png]] '.length,to:'[[a.png]] [[old.png]] '.length,insert:'!'}]);
+  const pastedLines = await simulateChanges('',[{from:0,insert:'plain\n[[new.png]]\n[[next.pdf]]'}]);
+  assert.equal(pastedLines.text,'plain\n![[new.png]]\n![[next.pdf]]');
+  const newline = await simulateChanges(url,[{from:url.length,insert:'\n'}]);
+  assert.equal(newline.text,expectedEmbed+'\n');
+  const adjacent = await simulateChanges('[[old.png]]',[{from:11,insert:' '}]);
+  assert.equal(adjacent.text,'[[old.png]] ');
+  assert.equal(adjacent.dispatched,null);
+  const mid = '[[a]]\n'+url+'\n[[b]]';
+  const mixed = await simulateChanges(mid,[{from:3,insert:'.png'},{from:mid.lastIndexOf(']]'),insert:'.pdf'}]);
+  assert.equal(mixed.text,'![[a.png]]\n'+url+'\n![[b.pdf]]');
+  console.log('Disjoint editor changes, exact patches and multiline paste checks passed.');
   plugin.settings.pasteYouTube = false;
   assert.equal(await simulateEditorTyping(url), url);
   // Automatic Wiki attachment rules must continue to work independently.

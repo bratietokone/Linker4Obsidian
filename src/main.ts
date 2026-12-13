@@ -7,6 +7,7 @@ import { createExternalLink, resolveExternalTarget, isExecutablePath, readExtern
   getExternalEditorExtension, handleExternalAnchorClick, ExternalInsertModal, openExternalTarget, collectRenderableExternalLinks,
   type ExternalFormat, type ExternalOpenMode } from './externalLinks';
 import { pickLocalPath } from './externalPlatform';
+import { intersects, type Span, type Touched, type TextEdit } from './editor/changes';
 import { TRANSLATIONS, localeFromLanguage, type TranslationKey, type UiLocale, type LanguagePreference } from './locales';
 
 type Behavior = 'link' | 'embed';
@@ -116,18 +117,15 @@ function inInlineCode(line: string, position: number): boolean {
   return activeTicks !== 0;
 }
 
-interface TransformResult { text: string; changes: number; }
-interface Span { from: number; to: number; }
-function intersects(span: Span, changed?: Span): boolean {
-  return !changed || (span.from <= changed.to && span.to >= changed.from);
-}
+interface TransformResult { text: string; changes: number; edits: TextEdit[]; }
 
 /** Pure-ish content transformation; no vault write. Kept exportable for tests. */
 function transformText(
   text: string, sourcePath: string, app: App, settings: LinkerSettings,
-  touched?: Span, only?: 'wiki' | 'youtube'
+  touched?: Touched, only?: 'wiki' | 'youtube'
 ): TransformResult {
   let changes = 0;
+  const textEdits: TextEdit[] = [];
   let result = '';
   let pos = 0;
   let inFrontmatter = false;
@@ -180,6 +178,7 @@ function transformText(
     }
 
     let next = line;
+    const lineEdits: TextEdit[] = [];
     if (only !== 'youtube' && settings.automaticWiki) {
       const wiki = /(!?)\[\[([^\]\r\n]+)\]\]/g;
       const edits: { start: number; end: number; replacement: string }[] = [];
@@ -198,6 +197,9 @@ function transformText(
       }
       for (const edit of edits.reverse()) {
         next = next.slice(0, edit.start) + edit.replacement + next.slice(edit.end);
+        // Wiki transformation only adds the embed marker. Keep all existing
+        // characters (and cursor mappings) outside the edit.
+        lineEdits.push({ from: pos + edit.start, to: pos + edit.start, insert: '!' });
         changes++;
       }
     }
@@ -206,21 +208,35 @@ function transformText(
       // Only a standalone URL/Markdown link becomes a media block. A URL in a
       // paragraph remains a normal hyperlink to avoid breaking prose.
       const standalone = /^(\s*)(<?https?:\/\/[^\s<>]+>?|\[[^\]\r\n]*\]\((https?:\/\/[^\s)]+)\))(\s*)$/.exec(next);
-      if (standalone && intersects({ from: pos, to: pos + line.length }, touched)) {
+      if (standalone && intersects({ from: pos + standalone[1].length, to: pos + line.length - standalone[4].length }, touched, true)) {
         let candidate = standalone[3] || standalone[2];
         candidate = candidate.replace(/^</, '').replace(/>$/, '');
         const embed = youtubeEmbed(candidate);
         if (embed) {
           const replacement = `${standalone[1]}${embed}${standalone[4]}`;
-          if (replacement !== next) { next = replacement; changes++; }
+          if (replacement !== next) {
+            // Standalone YouTube replaces a single token, not surrounding
+            // whitespace or unrelated lines. If another rule changed the
+            // same line, fall back to a single edit of that line.
+            if (lineEdits.length) {
+              lineEdits.length = 0;
+              lineEdits.push({ from: pos, to: pos + line.length, insert: replacement });
+            } else {
+              lineEdits.push({ from: pos + standalone[1].length,
+                to: pos + line.length - standalone[4].length, insert: embed });
+            }
+            next = replacement;
+            changes++;
+          }
         }
       }
     }
+    textEdits.push(...lineEdits.sort((a, b) => a.from - b.from));
     result += next + trailing;
     pos += wholeLine.length;
     index++;
   }
-  return { text: result, changes };
+  return { text: result, changes, edits: textEdits };
 }
 
 function diffExamples(before: string, after: string, settings: LinkerSettings, limit = 6): string[] {
@@ -315,7 +331,9 @@ export default class LinkerPlugin extends Plugin {
       update.changes.iterChanges((_fromA, _toA, fromB, toB, inserted) => {
         const insertedText = inserted.toString();
         const changedLine = update.state.doc.lineAt(Math.min(fromB, update.state.doc.length)).text;
-        const wikiNearby = this.settings.automaticWiki && changedLine.includes('[[') && changedLine.includes(']]');
+        const lastLine = update.state.doc.lineAt(Math.min(toB, update.state.doc.length)).text;
+        const wikiNearby = this.settings.automaticWiki &&
+          [changedLine, lastLine, insertedText].some(text => text.includes('[[') && text.includes(']]'));
         // React to pasted URLs and links, and also to a delimiter that
         // finishes typing a URL. Do not rewrite an unfinished URL mid-entry.
         const completedByDelimiter = /\s/.test(insertedText) &&
@@ -338,32 +356,16 @@ export default class LinkerPlugin extends Plugin {
         const input = view.state.doc.toString();
         // Convert only links intersecting text just entered, not old links on
         // the same line or elsewhere in the note.
-        let output = input;
         // The master switch allows manual Ctrl+P conversion. This derived
         // configuration disables only *automatic* editor transformations.
         const autoSettings: LinkerSettings = {
           ...this.settings,
           automaticYouTube: this.settings.automaticYouTube && this.settings.pasteYouTube
         };
-        // Work from the end: offsets stay stable until all replacements are done.
-        for (const range of ranges.sort((a, b) => b.from - a.from)) {
-          // Replacements can alter offsets. One range per transaction is the
-          // normal case; for multi-line paste use the envelope instead below.
-          if (ranges.length > 1) break;
-          output = transformText(output, file.path, this.app, autoSettings, range).text;
-        }
-        if (ranges.length > 1) {
-          const envelope = { from: Math.min(...ranges.map(r => r.from)), to: Math.max(...ranges.map(r => r.to)) };
-          output = transformText(input, file.path, this.app, autoSettings, envelope).text;
-        }
-        if (output === input) return;
-        // Minimal change set preserves cursor/selection mapping and undo history.
-        let from = 0;
-        while (from < input.length && from < output.length && input[from] === output[from]) from++;
-        let oldEnd = input.length, newEnd = output.length;
-        while (oldEnd > from && newEnd > from && input[oldEnd - 1] === output[newEnd - 1]) { oldEnd--; newEnd--; }
+        const outcome = transformText(input, file.path, this.app, autoSettings, ranges);
+        if (!outcome.edits.length) return;
         this.applying.add(view);
-        try { view.dispatch({ changes: { from, to: oldEnd, insert: output.slice(from, newEnd) } }); }
+        try { view.dispatch({ changes: outcome.edits }); }
         finally { this.applying.delete(view); }
       });
     }));

@@ -236,4 +236,105 @@ const app = {
   await zhPlugin.onload();
   assert.match(commands['convert-entire-vault'].name, /预览/);
   console.log('YouTube toggle, live-typing and 15+ integration smoke checks passed.');
+
+  // A05: test persisted JSON at the actual plugin load boundary as well as
+  // the pure normalizer. None of these loads may rewrite the stored data.
+  const { normalizeSettings, transformText } = require('../main.js').__test;
+  const expectedDefaults = {
+    language: 'auto', externalEnabled: true, externalFormat: 'markdown',
+    externalOpenMode: 'open', automaticWiki: true, automaticYouTube: true,
+    pasteYouTube: true,
+    rules: {markdown:'link',image:'embed',pdf:'embed',video:'embed',audio:'embed',other:'link'},
+    additionalEmbedExtensions: '', additionalLinkExtensions: ''
+  };
+  const invalidRoots = [null, undefined, [], [1], 0, true, 'broken'];
+  for (const raw of invalidRoots) {
+    assert.deepEqual(normalizeSettings(raw), expectedDefaults);
+    storedData = raw;
+    const instance = new Linker();
+    instance.app = app;
+    await instance.onload();
+    assert.deepEqual(instance.settings, expectedDefaults);
+    assert.equal(storedData, raw, 'Loading must not save repaired settings');
+  }
+
+  const valid = {
+    language: 'zh-CN', externalEnabled: false, externalFormat: 'wiki',
+    externalOpenMode: 'reveal', automaticWiki: false, automaticYouTube: false,
+    pasteYouTube: true, rules: {markdown:'embed',image:'link',pdf:'link',video:'link',audio:'link',other:'embed'},
+    additionalEmbedExtensions: '.epub, tif', additionalLinkExtensions: 'PDF; zip',
+    futureOption: {enabled: true}
+  };
+  assert.deepEqual(normalizeSettings(valid), valid);
+  for (const language of ['auto','en','ru','es','zh-CN']) {
+    assert.equal(normalizeSettings({language}).language, language);
+  }
+  for (const key of ['externalEnabled','automaticWiki','automaticYouTube','pasteYouTube']) {
+    for (const value of [false,true]) assert.equal(normalizeSettings({[key]:value})[key],value);
+    for (const value of [null,0,1,'false',{},[]]) {
+      assert.equal(normalizeSettings({[key]:value})[key],expectedDefaults[key]);
+    }
+  }
+  for (const key of ['language','externalFormat','externalOpenMode','additionalEmbedExtensions','additionalLinkExtensions']) {
+    for (const value of [null,0,false,{},[]]) {
+      assert.equal(normalizeSettings({[key]:value})[key],expectedDefaults[key]);
+    }
+  }
+  for (const key of ['language','externalFormat','externalOpenMode']) {
+    assert.equal(normalizeSettings({[key]:'invalid'})[key],expectedDefaults[key]);
+  }
+  for (const value of [null,[],0,'broken']) {
+    assert.deepEqual(normalizeSettings({rules:value}).rules,expectedDefaults.rules);
+  }
+  for (const key of Object.keys(expectedDefaults.rules)) {
+    for (const value of ['link','embed']) assert.equal(normalizeSettings({rules:{[key]:value}}).rules[key],value);
+    for (const value of [null,0,false,'invalid',{},[]]) {
+      assert.equal(normalizeSettings({rules:{[key]:value}}).rules[key],expectedDefaults.rules[key]);
+    }
+  }
+
+  const mixed = {language:42, externalEnabled:false, externalFormat:'wiki',
+    externalOpenMode:'invalid', automaticWiki:true, automaticYouTube:false,
+    pasteYouTube:'false', additionalEmbedExtensions:[], additionalLinkExtensions:'pdf',
+    rules:{image:'link',pdf:null,futureRule:'keep'}, futureOption:'keep'};
+  const snapshot = JSON.stringify(mixed);
+  storedData = mixed;
+  const repaired = new Linker();
+  repaired.app = app;
+  await repaired.onload();
+  assert.equal(JSON.stringify(mixed),snapshot);
+  assert.equal(storedData,mixed);
+  assert.deepEqual(repaired.settings, {
+    ...expectedDefaults, externalEnabled:false, externalFormat:'wiki', automaticYouTube:false,
+    additionalLinkExtensions:'pdf', rules:{...expectedDefaults.rules,image:'link',futureRule:'keep'},
+    futureOption:'keep'
+  });
+  assert.equal(transformText('[[x.pdf]] [[x.png]] [[x.mp3]]',activeFile.path,app,repaired.settings).text,
+    '[[x.pdf]] [[x.png]] ![[x.mp3]]');
+  settingTab.display(); // invalid input must not break settings UI initialization
+  await repaired.saveSettings();
+  assert.deepEqual(storedData,repaired.settings);
+  assert.equal(storedData.futureOption,'keep');
+  const reloaded = new Linker();
+  reloaded.app = app;
+  await reloaded.onload();
+  assert.deepEqual(reloaded.settings,repaired.settings);
+  reloaded.settings.rules.image='embed';
+  assert.equal(repaired.settings.rules.image,'link');
+  const first = normalizeSettings(null), second = normalizeSettings(null);
+  first.rules.image='link';
+  assert.equal(second.rules.image,'embed');
+  assert.equal(normalizeSettings(null).rules.image,'embed');
+
+  const inherited = Object.create({automaticWiki:false, rules:{image:'link'}});
+  assert.deepEqual(normalizeSettings(inherited),expectedDefaults);
+  const special = JSON.parse('{"__proto__":{"automaticWiki":false},"rules":{"__proto__":{"image":"link"}}}');
+  const safe = normalizeSettings(special);
+  assert.equal(Object.getPrototypeOf(safe),Object.prototype);
+  assert.equal(Object.getPrototypeOf(safe.rules),Object.prototype);
+  assert.equal(safe.automaticWiki,true);
+  assert.equal(safe.rules.image,'embed');
+  assert.equal(({}).automaticWiki,undefined);
+  console.log('Settings normalization, load/save compatibility and independent defaults passed.');
+
 })().catch(err=>{console.error(err);process.exitCode=1;});

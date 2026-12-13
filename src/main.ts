@@ -7,39 +7,8 @@ import { createExternalLink, resolveExternalTarget, isExecutablePath, readExtern
   getExternalEditorExtension, handleExternalAnchorClick, ExternalInsertModal, openExternalTarget, collectRenderableExternalLinks,
   type ExternalFormat, type ExternalOpenMode } from './externalLinks';
 import { pickLocalPath } from './externalPlatform';
+import { normalizeSettings, type LinkerSettings, type Behavior, type Category } from './settings/model';
 import { TRANSLATIONS, localeFromLanguage, type TranslationKey, type UiLocale, type LanguagePreference } from './locales';
-
-type Behavior = 'link' | 'embed';
-type Category = 'markdown' | 'image' | 'pdf' | 'video' | 'audio' | 'other';
-type Rules = Record<Category, Behavior>;
-
-interface LinkerSettings {
-  language: LanguagePreference;
-  externalEnabled: boolean;
-  externalFormat: ExternalFormat;
-  externalOpenMode: ExternalOpenMode;
-  automaticWiki: boolean;
-  automaticYouTube: boolean;
-  pasteYouTube: boolean;
-  rules: Rules;
-  additionalEmbedExtensions: string;
-  additionalLinkExtensions: string;
-}
-
-const DEFAULT_SETTINGS: LinkerSettings = {
-  language: 'auto',
-  externalEnabled: true,
-  externalFormat: 'markdown',
-  externalOpenMode: 'open',
-  automaticWiki: true,
-  automaticYouTube: true,
-  // Keep existing data.json keys: automaticYouTube = master switch,
-  // pasteYouTube = automatic handling (paste and typing).
-  pasteYouTube: true,
-  rules: { markdown: 'link', image: 'embed', pdf: 'embed', video: 'embed', audio: 'embed', other: 'link' },
-  additionalEmbedExtensions: '',
-  additionalLinkExtensions: ''
-};
 
 /** Only interface text is localized; generated note content is never translated. */
 function resolvedLocale(settings: LinkerSettings): UiLocale {
@@ -259,7 +228,7 @@ class ConfirmModal extends Modal {
 }
 
 export default class LinkerPlugin extends Plugin {
-  settings: LinkerSettings = DEFAULT_SETTINGS;
+  settings: LinkerSettings = normalizeSettings(null);
   private applying = new WeakSet<EditorView>();
   private refreshExternalLinks: () => void = () => {};
 
@@ -272,8 +241,8 @@ export default class LinkerPlugin extends Plugin {
   }
 
   async onload(): Promise<void> {
-    const saved = await this.loadData() as Partial<LinkerSettings> | null;
-    this.settings = { ...DEFAULT_SETTINGS, ...saved, rules: { ...DEFAULT_SETTINGS.rules, ...saved?.rules } };
+    const saved: unknown = await this.loadData();
+    this.settings = normalizeSettings(saved);
     this.addSettingTab(new LinkerSettingTab(this.app, this));
     const externalTranslate = (key: string, params: Record<string, string | number> = {}) =>
       tr(this.settings, key as TranslationKey, params);
@@ -569,4 +538,4 @@ class LinkerSettingTab extends PluginSettingTab {
 }
 
 /** Pure helpers exposed for automated regression tests. */
-export const __test = { transformText, youtubeEmbed, inInlineCode, resolvedLocale, localeFromLanguage, tr, createExternalLink, resolveExternalTarget, isExecutablePath, readExternalLinkFromWiki, openExternalTarget, collectRenderableExternalLinks, getExternalEditorExtension, handleExternalAnchorClick, pickLocalPath };
+export const __test = { normalizeSettings, transformText, youtubeEmbed, inInlineCode, resolvedLocale, localeFromLanguage, tr, createExternalLink, resolveExternalTarget, isExecutablePath, readExternalLinkFromWiki, openExternalTarget, collectRenderableExternalLinks, getExternalEditorExtension, handleExternalAnchorClick, pickLocalPath };

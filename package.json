@@ -8,7 +8,8 @@
     "test": "node tests/linker.test.cjs && node tests/integration.test.cjs && node tests/external-links.test.cjs",
     "typecheck": "tsc --noEmit --skipLibCheck -p tsconfig.json",
     "validate": "node scripts/validate-manifest.cjs",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "test:e2e": "npm run build && node scripts/prepare-e2e.cjs && npm --prefix tests/e2e install --no-package-lock --no-audit --no-fund && npm --prefix tests/e2e test"
   },
   "devDependencies": {
     "obsidian": "^1.14.4",

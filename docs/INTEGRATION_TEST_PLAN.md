@@ -81,3 +81,11 @@ CDP identifiers or raw desktop logs are retained here.
   CI 49169797233 passed. SSH-launched isolated desktop: 5/5 suites, 22/22
   tests in 7.90 s. The separate-window controlled click was intercepted
   before native shell fallback. This does not verify actual native opening.
+
+## History and selection checkpoint (2026-12-13 UTC)
+
+- Revision 9afc448b0e3170ff7ad6bb482d6ddd2ab3b501fe, CI 49170162665 passed.
+- SSH-launched isolated desktop: 5/5 suites, 25/25 tests in 8.37 s.
+- Manual YouTube undo/redo, disjoint selection preservation and controlled
+  multi-selection paste delegation passed. Actual OS clipboard remains
+  out of scope for these scenarios.

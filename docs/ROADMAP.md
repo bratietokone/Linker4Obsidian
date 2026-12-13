@@ -86,4 +86,9 @@ YouTube paste handler delegates multiple selections to Obsidian instead of
 assuming a single replacement. Regression checks use actual CodeMirror
 transaction annotations. Three additional desktop cases cover manual
 conversion history, disjoint selection preservation and controlled
-multi-selection paste. CI and 25-case desktop acceptance remain pending.
+multi-selection paste. CI passed at 9afc448 (run 49170162665); remote desktop
+acceptance passed 25/25 cases in 8.37 s.
+
+A09/A10: added an opt-in synthetic performance benchmark and documented
+its workload and limitations. Collect the baseline on the isolated VM
+before changing performance-sensitive runtime code.

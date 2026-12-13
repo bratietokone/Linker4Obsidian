@@ -278,6 +278,62 @@ const t = (key, params={}) => key + (params.path || '');
       ]
     }
   ];
+  protectedFixtures.push(...[
+    {
+      "source": "    - [[external:/tmp/x.pdf|Visible]]\n[[external:/tmp/x.pdf|Visible]]",
+      "lines": [
+        1
+      ]
+    },
+    {
+      "source": "    > [[external:/tmp/x.pdf|Visible]]\n[[external:/tmp/x.pdf|Visible]]",
+      "lines": [
+        1
+      ]
+    },
+    {
+      "source": ">     - [[external:/tmp/x.pdf|Visible]]\n> [[external:/tmp/x.pdf|Visible]]",
+      "lines": [
+        1
+      ]
+    },
+    {
+      "source": "-     [[external:/tmp/x.pdf|Visible]]\n[[external:/tmp/x.pdf|Visible]]",
+      "lines": [
+        1
+      ]
+    },
+    {
+      "source": "- item\n    ```md\n  [[external:/tmp/x.pdf|Visible]]\n    ```\n[[external:/tmp/x.pdf|Visible]]",
+      "lines": [
+        4
+      ]
+    },
+    {
+      "source": "1. item\n     ~~~\n   [[external:/tmp/x.pdf|Visible]]\n     ~~~\n[[external:/tmp/x.pdf|Visible]]",
+      "lines": [
+        4
+      ]
+    },
+    {
+      "source": "> - item\n>     ```\n>   [[external:/tmp/x.pdf|Visible]]\n>     ```\n[[external:/tmp/x.pdf|Visible]]",
+      "lines": [
+        4
+      ]
+    },
+    {
+      "source": "- item\n    ```\n  [[external:/tmp/x.pdf|Visible]]\n- [[external:/tmp/x.pdf|Visible]]",
+      "lines": [
+        3
+      ]
+    },
+    {
+      "source": "- item\n\n[[external:/tmp/x.pdf|Visible]]",
+      "lines": [
+        2
+      ]
+    }
+  ]);
   for (const fixture of protectedFixtures) {
     const links = __test.collectRenderableExternalLinks(fixture.source);
     assert.deepEqual(links.map(link => fixture.source.slice(0, link.from).split('\n').length - 1), fixture.lines, fixture.source);

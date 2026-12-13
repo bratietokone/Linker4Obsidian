@@ -63,3 +63,6 @@ paragraph, with reset at blank lines/container changes. This is not a full
 CommonMark/Obsidian parser: complex list indentation, lazy continuations,
 HTML blocks, other extensions and exact renderer semantics remain review
 items. Runtime desktop regressions remain pending. A02 is not closed.
+
+Indented list/quote markers and common continuation fences are also covered.
+The protection pass intentionally skips ambiguous deeply indented prose.

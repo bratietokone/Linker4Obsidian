@@ -35,6 +35,9 @@ function containerPrefix(line: string) {
   // Recognize explicit quote/list markers without treating ordinary list
   // text as code. The resulting body is only used for block detection.
   for (;;) {
+    // At least four columns may be literal indented code, not a
+    // new list or quotation. Leave those markers in the protected body.
+    if (indentation(/^[ \t]*/.exec(body)?.[0] ?? '') >= 4) break;
     const quote = /^[ \t]*>[ \t]?/.exec(body);
     if (quote) {
       quotes++;
@@ -42,11 +45,15 @@ function containerPrefix(line: string) {
       body = body.slice(quote[0].length);
       continue;
     }
-    const list = /^[ \t]*(?:[-+*]|\d{1,9}[.)])[ \t]+/.exec(body);
+    const list = /^[ \t]*(?:[-+*]|\d{1,9}[.)])([ \t]+)/.exec(body);
     if (!list) break;
     hasList = true;
-    listIndent += indentation(list[0]);
-    body = body.slice(list[0].length);
+    // Excess padding after a list marker can introduce indented code.
+    const consumed = list[1].length > 4 || list[1].includes('\t')
+      ? list[0].length - list[1].length + 1
+      : list[0].length;
+    listIndent += indentation(body.slice(0, consumed));
+    body = body.slice(consumed);
   }
   const indent = indentation(/^[ \t]*/.exec(body)?.[0] ?? '');
   return { body, quotes, hasList, listIndent, indent };
@@ -58,6 +65,7 @@ export function* scanMarkdownDocument(text: string): Generator<ProtectedLine> {
   let comment: MarkdownComment | null = null;
   let ticks = 0;
   let lastQuotes = 0;
+  let listContext: { quotes: number; indent: number } | null = null;
   let offset = 0;
   const lines = text.match(/[^\n]*\n|[^\n]+$/g) ?? [];
   for (const source of lines) {
@@ -83,6 +91,16 @@ export function* scanMarkdownDocument(text: string): Generator<ProtectedLine> {
           (prefix.hasList ? prefix.listIndent <= fence.listIndent : prefix.indent < fence.listIndent)))) {
         fence = null;
       }
+      // Remember the indentation of an explicit list item so a fence on a
+      // following continuation line is recognized relative to its container.
+      if (prefix.hasList) {
+        listContext = prefix.listIndent > 0 ? { quotes: prefix.quotes, indent: prefix.listIndent } : null;
+      } else if (listContext && !blank &&
+        (listContext.quotes !== prefix.quotes || prefix.indent < listContext.indent)) {
+        listContext = null;
+      }
+      const containerIndent = prefix.hasList ? 0 : (listContext?.indent ?? 0);
+      const relativeIndent = prefix.indent - containerIndent;
       const marker = /^[ \t]*(`{3,}|~{3,})(.*)$/.exec(prefix.body);
       if (fence) {
         block = true;
@@ -91,10 +109,10 @@ export function* scanMarkdownDocument(text: string): Generator<ProtectedLine> {
           marker[1][0] === fence.char && marker[1].length >= fence.width && !marker[2].trim()) {
           fence = null;
         }
-      } else if (marker && prefix.indent <= 3 &&
+      } else if (marker && relativeIndent >= 0 && relativeIndent <= 3 &&
         (marker[1][0] !== '`' || !marker[2].includes('`'))) {
         block = true;
-        fence = { char: marker[1][0], width: marker[1].length, quotes: prefix.quotes, listIndent: prefix.listIndent };
+        fence = { char: marker[1][0], width: marker[1].length, quotes: prefix.quotes, listIndent: prefix.hasList ? prefix.listIndent : containerIndent };
       } else if (prefix.indent >= 4) {
         // Conservative: also preserve deeply indented list continuation
         // text instead of risking changes to indented code.

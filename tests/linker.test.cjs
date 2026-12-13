@@ -30,6 +30,16 @@ function eq(input, expected, s = defaults, touch) {
   return outcome;
 }
 const tests = [
+  // Indented marker and continuation-fence regressions.
+  () => eq("    - [[x.pdf]]\n[[x.pdf]]", "    - [[x.pdf]]\n![[x.pdf]]"),
+  () => eq("    > [[x.pdf]]\n[[x.pdf]]", "    > [[x.pdf]]\n![[x.pdf]]"),
+  () => eq(">     - [[x.pdf]]\n> [[x.pdf]]", ">     - [[x.pdf]]\n> ![[x.pdf]]"),
+  () => eq("-     [[x.pdf]]\n[[x.pdf]]", "-     [[x.pdf]]\n![[x.pdf]]"),
+  () => eq("- item\n    ```md\n  [[x.pdf]]\n    ```\n[[x.pdf]]", "- item\n    ```md\n  [[x.pdf]]\n    ```\n![[x.pdf]]"),
+  () => eq("1. item\n     ~~~\n   [[x.pdf]]\n     ~~~\n[[x.pdf]]", "1. item\n     ~~~\n   [[x.pdf]]\n     ~~~\n![[x.pdf]]"),
+  () => eq("> - item\n>     ```\n>   [[x.pdf]]\n>     ```\n[[x.pdf]]", "> - item\n>     ```\n>   [[x.pdf]]\n>     ```\n![[x.pdf]]"),
+  () => eq("- item\n    ```\n  [[x.pdf]]\n- [[x.pdf]]", "- item\n    ```\n  [[x.pdf]]\n- ![[x.pdf]]"),
+  () => eq("- item\n\n[[x.pdf]]", "- item\n\n![[x.pdf]]"),
   // Shared block protection and multiline code-span regressions.
   () => eq("    [[x.pdf]]\n[[x.pdf]]", "    [[x.pdf]]\n![[x.pdf]]"),
   () => eq("\t[[x.pdf]]\n[[x.pdf]]", "\t[[x.pdf]]\n![[x.pdf]]"),

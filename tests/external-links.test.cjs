@@ -23,7 +23,7 @@ Module._load = function(request, parent, isMain) {
     };
   }
   if (request === '@codemirror/view') {
-    return { EditorView: class {}, WidgetType: class {},
+    return { EditorView: class { static decorations = { from: () => ({}) }; }, WidgetType: class {},
       ViewPlugin: {fromClass: (cls) => { externalWidgetClass = cls; return {external:true}; }}, Decoration: {none: [], replace: (options) => ({range:(from,to)=>({from,to,widget:options.widget})}), set:(decorations)=>decorations} };
   }
   if (request === 'electron') return electron;
@@ -94,33 +94,35 @@ const t = (key, params={}) => key + (params.path || '');
   const rendered = __test.collectRenderableExternalLinks(markdown);
   assert.deepEqual(rendered.map(match => match.label), ['Visible', 'Visible image']);
 
-  // Explicit configuration invalidation must rebuild widgets in both
-  // directions without a selection or document change (CodeMirror E2E case).
+  // A state-level decoration provider must rebuild in BOTH directions,
+  // even without doc/selection changes. The view's actual DOM is tested in E2E.
   const config = {externalEnabled:true, externalFormat:'wiki', externalOpenMode:'open'};
   const controller = __test.getExternalEditorExtension(() => config, t);
-  let dispatchCount = 0;
-  const view = { state:{doc:{sliceString:(from,to)=>markdown.slice(from,to)},
-    selection:{main:{head:0}, ranges:[]}}, visibleRanges:[{from:0,to:markdown.length}],
+  const { EditorState } = require('@codemirror/state');
+  const field = controller.extension[0];
+  const view = {
+    state: EditorState.create({doc: markdown, extensions: [field]}),
     dispatch(spec) {
-      dispatchCount++;
-      assert.ok(Array.isArray(spec.effects) || spec.effects, 'Refresh should dispatch a state effect');
       assert.equal(spec.selection, undefined, 'Refresh must never move the cursor');
-      this.instance.update({view:this, transactions:[{effects:[spec.effects]}],
-        selectionSet:false, docChanged:false, viewportChanged:false});
-    } };
-  view.instance = new externalWidgetClass(view);
-  assert.equal(view.instance.decorations.length, 2);
+      this.state = this.state.update(spec).state;
+      this.dispatchCount++;
+    },
+    dispatchCount: 0
+  };
+  const trackedView = new externalWidgetClass(view);
+  const activeDecorations = () => view.state.field(field);
+  assert.equal(activeDecorations().length, 2);
   config.externalEnabled = false;
   controller.refresh();
-  assert.equal(dispatchCount, 1);
-  assert.deepEqual(view.instance.decorations, []);
+  assert.equal(view.dispatchCount, 1);
+  assert.deepEqual(activeDecorations(), []);
   config.externalEnabled = true;
   controller.refresh();
-  assert.equal(dispatchCount, 2);
-  assert.equal(view.instance.decorations.length, 2, 'Widgets should return when the setting is reenabled');
-  view.instance.destroy();
+  assert.equal(view.dispatchCount, 2);
+  assert.equal(activeDecorations().length, 2, 'Widgets should return after re-enabling');
+  trackedView.destroy();
   controller.refresh();
-  assert.equal(dispatchCount, 2);
+  assert.equal(view.dispatchCount, 2);
 
   // Reading View-only delegation: never intercept an unrelated sidebar link.
   const wasElement = global.Element;

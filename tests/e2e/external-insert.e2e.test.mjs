@@ -23,13 +23,23 @@ describe('Linker external-link insert dialogs', () => {
       await app.workspace.getLeaf(false).openFile(file);
       const view = app.workspace.getActiveViewOfType(obsidianModule.MarkdownView);
       if (!view) throw new Error('No active Markdown editor');
+      // Obsidian reuses the active leaf across test files. Force source mode
+      // before running editorCallback commands, regardless of earlier tests.
+      await view.setState({ ...view.getState(), file: file.path, mode: 'source' },
+        { history: false });
+      if (view.getMode() !== 'source') {
+        throw new Error('External-link dialog requires source mode, got: ' + view.getMode());
+      }
       view.editor.focus();
 
       const invoked = app.commands.executeCommandById('linker:insert-external-file-link');
       if (!invoked) throw new Error('The external file link command was not registered');
       const pathInput = [...document.querySelectorAll('.modal input')]
         .find(input => input.placeholder?.includes('/home/user/Documents'));
-      if (!pathInput) throw new Error('The external file path input is missing');
+      if (!pathInput) {
+        throw new Error('The external file path input is missing; editor mode=' +
+          view.getMode() + ', modals=' + document.querySelectorAll('.modal').length);
+      }
       pathInput.focus();
 
       // Trusted keyboard events, not direct editor.replaceSelection or a
@@ -66,6 +76,13 @@ describe('Linker external-link insert dialogs', () => {
       await app.workspace.getLeaf(false).openFile(file);
       const view = app.workspace.getActiveViewOfType(obsidianModule.MarkdownView);
       if (!view) throw new Error('No active Markdown editor');
+      // Obsidian reuses the active leaf across test files. Force source mode
+      // before running editorCallback commands, regardless of earlier tests.
+      await view.setState({ ...view.getState(), file: file.path, mode: 'source' },
+        { history: false });
+      if (view.getMode() !== 'source') {
+        throw new Error('External-link dialog requires source mode, got: ' + view.getMode());
+      }
       view.editor.focus();
 
       if (!app.commands.executeCommandById('linker:insert-external-folder-link')) {
@@ -73,7 +90,10 @@ describe('Linker external-link insert dialogs', () => {
       }
       const cancel = [...document.querySelectorAll('.modal button')]
         .find(button => button.textContent?.trim() === 'Cancel');
-      if (!cancel) throw new Error('Cancel button was not found');
+      if (!cancel) {
+        throw new Error('Cancel button was not found; editor mode=' +
+          view.getMode() + ', modals=' + document.querySelectorAll('.modal').length);
+      }
       await clickElement({ element: cancel });
       return view.editor.getValue();
     });

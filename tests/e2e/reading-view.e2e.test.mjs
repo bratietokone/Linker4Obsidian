@@ -25,30 +25,37 @@ describe('Linker external links in Reading View', () => {
       await app.workspace.getLeaf(false).openFile(file);
       const view = app.workspace.getActiveViewOfType(obsidianModule.MarkdownView);
       if (!view) throw new Error('No Markdown view');
-      // Use Obsidian's supported view-state transition: setMode() is not a
-      // public mode-switching API and threw "e.show is not a function" in
-      // the isolated Fedora AppImage run.
-      await view.setState({ ...view.getState(), file: file.path, mode: 'preview' },
-        { history: false });
-      if (view.getMode() !== 'preview') {
-        throw new Error('Obsidian did not enter Reading View: ' + view.getMode());
-      }
+      // Every suite shares the same Obsidian instance. A test that leaves
+      // Reading View active can make the next test's editorCallback commands
+      // silently do nothing, depending on file ordering.
+      try {
+        await view.setState({ ...view.getState(), file: file.path, mode: 'preview' },
+          { history: false });
+        if (view.getMode() !== 'preview') {
+          throw new Error('Obsidian did not enter Reading View: ' + view.getMode());
+        }
 
-      await waitUntil({
-        message: 'The file link was not rendered in Reading View',
-        predicate: () => Boolean(view.containerEl.querySelector('.markdown-preview-view a'))
-      });
-      const anchor = [...view.containerEl.querySelectorAll('.markdown-preview-view a')]
-        .find(element => (element.getAttribute('href') || element.getAttribute('data-href') || '')
-          .startsWith('file://'));
-      if (!anchor) throw new Error('Reading View did not preserve the file URL');
-      await clickElement({ element: anchor });
-      await waitUntil({
-        message: 'No missing-file notification after the external link click',
-        predicate: () => [...document.querySelectorAll('.notice')]
-          .some(notice => notice.textContent?.includes(missing))
-      });
-      return { rendered: true, warned: true, currentFile: view.file?.path };
+        await waitUntil({
+          message: 'The file link was not rendered in Reading View',
+          predicate: () => Boolean(view.containerEl.querySelector('.markdown-preview-view a'))
+        });
+        const anchor = [...view.containerEl.querySelectorAll('.markdown-preview-view a')]
+          .find(element => (element.getAttribute('href') || element.getAttribute('data-href') || '')
+            .startsWith('file://'));
+        if (!anchor) throw new Error('Reading View did not preserve the file URL');
+        await clickElement({ element: anchor });
+        await waitUntil({
+          message: 'No missing-file notification after the external link click',
+          predicate: () => [...document.querySelectorAll('.notice')]
+            .some(notice => notice.textContent?.includes(missing))
+        });
+        return { rendered: true, warned: true, currentFile: view.file?.path };
+      } finally {
+        // Restore source mode even if an assertion fails, for tests that run
+        // after this file in the common disposable vault.
+        await view.setState({ ...view.getState(), file: file.path, mode: 'source' },
+          { history: false });
+      }
     });
     expect(result).toEqual({
       rendered: true,

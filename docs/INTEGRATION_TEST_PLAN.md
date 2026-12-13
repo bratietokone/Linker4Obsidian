@@ -126,10 +126,16 @@ No runtime code or dependency changes. CI 49172615045 passed at b49913b;
 6/6 suites, 29/29 desktop tests in 9.89 s.
 Native clipboard/picker/shell and OS/version coverage remain separate.
 
-## Native clipboard acceptance (pending)
+## Native clipboard acceptance (2026-12-13 UTC)
 
 Dedicated opt-in Linux Wayland VM config, excluded from ordinary E2E.
 Operator must confirm no shared clipboard or private data. The suite
 writes only its fixture, verifies it, guards the trusted paste event and
-clears the disposable clipboard. Expect 2 additional native-only cases;
-no production code or dependency changes.
+clears the disposable clipboard. CI 49173034595 passed at 296d27a;
+1/1 native suite, 2/2 cases in 3.51 s. No production code or dependency
+changes. Total accepted ordinary and native scenarios: 31 (separate runs).
+
+Native file picker and shell smoke checklist added in tests/e2e/README.md.
+Actual file/folder selection, cancel, open and reveal remain pending manual
+verification in the dedicated VM. Windows/macOS and minimum-version
+coverage remain unverified.

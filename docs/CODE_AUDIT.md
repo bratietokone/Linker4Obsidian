@@ -110,4 +110,7 @@ acceptance remains pending. Performance scope stays complete.
 
 Whole-vault apply/cancel/stale-note desktop cases passed at b49913b (CI
 49172615045; 29/29 in 9.89 s). A01/A13 bulk native acceptance recorded.
-A separate guarded native clipboard suite is pending acceptance.
+Separate guarded native clipboard suite passed at 296d27a (CI
+49173034595; 2/2 in 3.51 s). Real file/folder chooser, open/reveal and
+minimum-version/other OS coverage remain pending. A manual native file
+smoke checklist is documented in tests/e2e/README.md.

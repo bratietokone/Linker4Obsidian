@@ -109,5 +109,6 @@ A07 correction accepted. Added three whole-vault native scenarios (apply,
 cancel and stale closed note), using an isolated attachment extension and
 checking that the preview contains only the intended fixtures. CI
 49172615045 and all 29 desktop cases passed at b49913b (9.89 s).
-Separate opt-in native clipboard suite added; two scenarios pending.
-Actual file picker/open/reveal still require native checks.
+Separate opt-in native clipboard suite passed at 296d27a (CI 49173034595;
+2/2 in 3.51 s). Native file picker/open/reveal manual checklist documented
+in tests/e2e/README.md; these checks remain pending.

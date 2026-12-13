@@ -180,6 +180,56 @@ visible mode and wl-clipboard tools. The suite writes and verifies the
 fixture before issuing a trusted paste shortcut, rejects unexpected paste
 payloads at the renderer capture phase, and asserts only fixture equality.
 Ordinary tests still prohibit native paste shortcuts. CI checks the new
-files' syntax only. Native acceptance is pending. Actual OS file picker
-and shell launch/reveal will be checked separately with harmless fixtures;
-no need to build a desktop automation framework for a few manual checks.
+files' syntax only. CI 49173034595 and both native clipboard cases passed
+at 296d27a on the isolated Fedora Wayland VM in 3.51 s. Actual OS file
+picker and shell launch/reveal are checked separately with harmless
+fixtures; no new desktop automation framework is required.
+
+## Native file dialog and shell smoke checklist (dedicated VM only)
+
+Close the harness-owned instance first. Create a new disposable vault and
+separate external fixtures (not inside the vault). From the repository root:
+
+```bash
+set -e
+npm run build
+root=$(mktemp -d /tmp/linker-native-files.XXXXXXXX)
+mkdir -p "$root/vault/.obsidian/plugins/linker" "$root/external/Test folder"
+cp main.js manifest.json "$root/vault/.obsidian/plugins/linker/"
+printf '[]\n' > "$root/vault/.obsidian/community-plugins.json"
+printf '# Native file smoke test\n\n' > "$root/vault/Test.md"
+printf 'Linker test fixture\n' > "$root/external/Sample file.txt"
+printf 'Non-executable test content\n' > "$root/external/Reveal-only.txt"
+chmod +x "$root/external/Reveal-only.txt"
+printf 'Test vault: %s/vault\nExternal fixtures: %s/external\n' "$root" "$root"
+```
+
+Open only the printed temporary vault in Obsidian on the dedicated VM,
+trust this synthetic vault, enable Linker in Community plugins, enable
+external links, set language to English if desired, and open Test.md.
+Select Live Preview/source mode for inserting links. Do not select real
+user files. In the native file chooser navigate to the printed fixture
+folder; manual absolute path entry is not a successful picker test.
+
+1. Insert link to external file -> Browse -> select Sample file.txt.
+   Verify path and default display name, insert the link in Wiki format.
+2. Repeat in Markdown format. Both links should open the same harmless
+   text file in the default application (if a handler is installed).
+   Check one in Live Preview, one in Reading View.
+3. Insert link to external folder -> Browse -> select Test folder.
+   Open it with the default file manager.
+4. Open either chooser again and cancel it. The Linker dialog should
+   remain usable for manual path entry; cancel the Linker dialog too.
+   Note content must not change. If no native chooser is available,
+   record that limitation separately, not as a successful picker.
+5. Set On click to Show in file manager and click the sample file link.
+   The file manager should reveal the file. Set On click back to Open in
+   default application / file manager; insert a link to Reveal-only.txt
+   and verify it is revealed, not opened or executed. This file contains
+   only harmless text, despite its executable permission bit.
+
+Record each observation and any missing desktop handlers, plus the tested
+Obsidian version. Close the temporary vault when finished; remove only the
+specific generated temporary directory after verifying its path. No real
+vaults or personal paths should be included in reports. This is a manual
+smoke check, not OS-wide compatibility certification. Acceptance pending.

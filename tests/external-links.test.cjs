@@ -23,7 +23,7 @@ Module._load = function(request, parent, isMain) {
     };
   }
   if (request === '@codemirror/view') {
-    return { EditorView: class { static decorations = { from: () => ({}) }; }, WidgetType: class {},
+    return { EditorView: class { static decorations = { from: () => [] }; }, WidgetType: class {},
       ViewPlugin: {fromClass: (cls) => { externalWidgetClass = cls; return {external:true}; }}, Decoration: {none: [], replace: (options) => ({range:(from,to)=>({from,to,widget:options.widget})}), set:(decorations)=>decorations} };
   }
   if (request === 'electron') return electron;

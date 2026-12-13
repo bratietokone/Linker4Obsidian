@@ -12,7 +12,7 @@ trusted keyboard input, plugin lifecycle, and controlled paste-event fixtures.
   [harness can launch](https://mnaoumov.dev/obsidian-integration-testing/guides/getting-started/).
   A standalone executable or native installation is recommended for the first run;
   Flatpak-only installations may need a separate launcher/binary configuration.
-- Node.js 22+ and npm. Check with node --version.
+- Node.js 22.12+ in the Node 22 series (the CI runtime) and npm. Check with node --version.
 - Network access for the **first** npm install of the separate E2E tooling.
 
 From the root of your Linker checkout:
@@ -21,7 +21,8 @@ From the root of your Linker checkout:
     npm run test:e2e:setup    # once, and after E2E dependency updates
     npm run test:e2e
 
-The setup command installs E2E-only dev dependencies in tests/e2e/node_modules/.
+The setup command runs npm ci against tests/e2e/package-lock.json, replacing
+only tests/e2e/node_modules/ with the locked E2E dependency tree.
 The normal E2E command builds the current checkout, stages main.js and
 manifest.json in tests/e2e/dist/build/, checks that the dependencies are
 already present at their required versions **without contacting npm**, and
@@ -32,7 +33,8 @@ the test targets. The library starts a separate CDP-controlled Obsidian
 process, which may briefly focus a new window during startup.
 Use OBSIDIAN_E2E_VISIBLE=1 npm run test:e2e to keep that test window visible.
 
-CI checks only syntax and build staging of the harness (via
+CI checks lockfile consistency, performs an npm ci dry-run with lifecycle
+scripts disabled, and checks syntax and build staging of the harness (via
 npm run test:e2e:check); it does not execute the desktop tests.
 When an E2E assertion fails, the harness writes screenshots and state dumps to
 tests/e2e/dist/integration-test-failures/.
@@ -69,11 +71,19 @@ Run existing fast tests separately:
 
     npm test
 
-The E2E dependency install is intentionally isolated from the root
-package-lock.json and GitHub CI so it does not change publishing dependencies.
-Dependencies in tests/e2e/package.json are pinned; initial setup uses
---no-package-lock. A reproducible nested lockfile can be added later. Running
-npm run test:e2e no longer updates or reinstalls dependencies.
+The E2E dependency tree is intentionally isolated from the root
+package-lock.json so it does not change publishing dependencies.
+The nested lockfile pins the resolved dependency tree and tarball integrity
+hashes, including optional platform packages. Running npm run test:e2e does
+not update or reinstall dependencies; rerun setup after lockfile changes.
+For dependency updates, regenerate the nested lockfile from its manifest in
+a clean directory without node_modules, review the diff, run the lockfile
+check and repeat setup and the desktop tests. Do not copy a lockfile from
+an existing node_modules tree that omits integrity or platform packages.
+
+To audit the E2E lockfile separately (requires network):
+
+    npm --prefix tests/e2e audit --package-lock-only
 
 ## Controlled paste E2E scenarios
 

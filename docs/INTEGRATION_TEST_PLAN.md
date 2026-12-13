@@ -135,7 +135,36 @@ clears the disposable clipboard. CI 49173034595 passed at 296d27a;
 1/1 native suite, 2/2 cases in 3.51 s. No production code or dependency
 changes. Total accepted ordinary and native scenarios: 31 (separate runs).
 
-Native file picker and shell smoke checklist added in tests/e2e/README.md.
-Actual file/folder selection, cancel, open and reveal remain pending manual
-verification in the dedicated VM. Windows/macOS and minimum-version
-coverage remain unverified.
+## Final Fedora acceptance (2026-12-13 UTC)
+
+The maintainer reported all eight manual smoke checks successful, without
+remarks, using the disposable Fedora VM vault and external fixture files
+prepared from 908b62d. The exact Obsidian application version was not
+reported.
+
+| Manual check | Result |
+| --- | --- |
+| Native file picker, Wiki link insertion | Pass |
+| Wiki link opening in Live Preview | Pass |
+| Native file picker, Markdown link insertion | Pass |
+| Markdown link opening in Reading View | Pass |
+| Folder picker and folder opening | Pass |
+| Native picker cancellation | Pass |
+| Reveal file instead of opening | Pass |
+| Reveal-only fixture with executable permission | Pass |
+
+CI 49173355854 at 908b62d passed: 126 unit cases, integration checks,
+both npm audits zero known vulnerabilities, Gitleaks no leaks in 72
+scanned commits, ESLint zero errors and one settings API warning.
+29 ordinary E2E cases passed at b49913b and 2 native clipboard cases
+at 296d27a. Subsequent commits changed test configuration/documentation
+only, not the tested runtime.
+
+The planned Fedora functional acceptance is complete (31 automated
+desktop cases in separate runs, 8 manual checks). Remaining limitations:
+Windows/macOS, minimum Obsidian version, complex Markdown renderer
+semantics, filesystem races and OS associations. Independent Cheerio
+selector smoke and complete local setup transcript were not reported;
+CI lock checks and repeated desktop runs passed. Keep these limitations
+visible; acceptance is not a security certification. No release, version
+bump or merge authorization implied.

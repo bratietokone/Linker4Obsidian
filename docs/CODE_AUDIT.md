@@ -114,3 +114,17 @@ Separate guarded native clipboard suite passed at 296d27a (CI
 49173034595; 2/2 in 3.51 s). Real file/folder chooser, open/reveal and
 minimum-version/other OS coverage remain pending. A manual native file
 smoke checklist is documented in tests/e2e/README.md.
+
+## Final Fedora review — 908b62d
+
+All eight manual file picker/open/reveal checks passed as reported by the
+maintainer, including executable-permission fixture reveal. Latest CI
+49173355854 passed; 126 unit cases, both audits zero known findings,
+Gitleaks no leaks (72 scanned commits), one ESLint warning. All planned
+Fedora functional scenarios passed: 29 ordinary E2E, 2 native clipboard,
+8 manual checks. See [acceptance record](INTEGRATION_TEST_PLAN.md).
+A01/A03/A05/A06/A07/A08, bounded A09/A10 and modularization A11 are accepted
+for the tested scope. A02/A04 retain documented parser and platform limits;
+A12 retains the settings warning; A13 retains cross-platform/minimum-version
+and independent dependency smoke coverage gaps. No additional speculative
+optimization or refactoring required. Merge requires explicit approval.

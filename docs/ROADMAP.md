@@ -8,22 +8,23 @@ separate maintainer approval.
 ## Technical work
 
 - [x] Record findings and acceptance criteria; regression tests first (PR #28; pending merge).
-- [ ] Shared Markdown protection, in focused stages: comments first,
-      then remaining code/container/frontmatter edge cases (A02).
-- [ ] Normalize settings and preserve existing data.json keys (A05).
-- [ ] Separate external-link path rules, application operations and UI
-      from platform adapters; harden behavior separately (A04/A08/A11).
-- [ ] Safe conversion plans and editor integration (A01/A03/A06/A07).
-- [ ] Extract settings UI, Wiki/YouTube rules, conversion and editor
-      orchestration from main as responsibilities justify it (A11/A12).
+- [x] Shared conservative Markdown protection for tested cases (A02;
+      complex renderer semantics remain a limitation).
+- [x] Normalize settings and preserve existing data.json keys (A05).
+- [x] Separate external path rules and operations from platform adapters;
+      harden and test supported behavior (A04/A08/A11; OS limits remain).
+- [x] Safe conversion plans and editor integration (A01/A03/A06/A07).
+- [x] Extract settings UI, Wiki/YouTube rules, conversion and editor
+      orchestration (A11; A12 settings search warning remains).
 - [x] Measure performance on synthetic documents/vaults and improve hot
       paths only with evidence (A09/A10; bounded scope complete).
-- [ ] Extend regression suite; review coverage by critical behavior (A13).
-- [ ] On isolated Fedora VM: validate PR #27 clean E2E dependency install,
-      compatibility smoke checks and all 20 real tests; add actual clipboard,
-      file-picker, open/reveal and vault-wide cases as isolation permits.
-- [ ] Validate refactoring in real Obsidian, repeat audit; expand OS/version
-      coverage before claiming cross-platform compatibility.
+- [x] Extend regression suite; review coverage by critical behavior (A13).
+      Cross-platform and minimum-version testing remain separate.
+- [x] Isolated Fedora functional acceptance: 29 ordinary E2E, 2 native
+      clipboard and 8 manual file checks including bulk conversion.
+- [ ] Independent Cheerio selector smoke and complete local setup record.
+- [x] Validate refactoring in real Obsidian on Fedora and repeat audit.
+- [ ] Expand OS/version coverage before claiming cross-platform compatibility.
 
 ## Functional work (separate design and approval)
 
@@ -110,5 +111,8 @@ cancel and stale closed note), using an isolated attachment extension and
 checking that the preview contains only the intended fixtures. CI
 49172615045 and all 29 desktop cases passed at b49913b (9.89 s).
 Separate opt-in native clipboard suite passed at 296d27a (CI 49173034595;
-2/2 in 3.51 s). Native file picker/open/reveal manual checklist documented
-in tests/e2e/README.md; these checks remain pending.
+2/2 in 3.51 s). All eight native file picker/open/reveal manual checks
+passed as reported by the maintainer at 908b62d; CI 49173355854 passed.
+Planned Fedora functional acceptance complete. See acceptance record for
+remaining compatibility and dependency-smoke coverage. No merge or release
+without explicit approval.

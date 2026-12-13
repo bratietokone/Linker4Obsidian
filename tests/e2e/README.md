@@ -232,4 +232,6 @@ Record each observation and any missing desktop handlers, plus the tested
 Obsidian version. Close the temporary vault when finished; remove only the
 specific generated temporary directory after verifying its path. No real
 vaults or personal paths should be included in reports. This is a manual
-smoke check, not OS-wide compatibility certification. Acceptance pending.
+smoke check, not OS-wide compatibility certification. All eight manual
+checks passed as reported by the maintainer at 908b62d, with no remarks.
+See the [acceptance record](../../docs/INTEGRATION_TEST_PLAN.md).

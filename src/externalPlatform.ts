@@ -48,12 +48,15 @@ export async function pickLocalPath(kind: 'file' | 'directory'): Promise<string 
     } catch { /* Native dialog unavailable; the user can type an absolute path. */ }
   }
   if (!dialog) return null;
-  const result: unknown = await dialog.showOpenDialog({
-    properties: [kind === 'file' ? 'openFile' : 'openDirectory']
-  });
-  if (!isRecord(result) || typeof result.canceled !== 'boolean' ||
-      !Array.isArray(result.filePaths) || !result.filePaths.every(file => typeof file === 'string')) {
-    throw new Error('Unexpected response from the native file picker');
+  try {
+    const result: unknown = await dialog.showOpenDialog({
+      properties: [kind === 'file' ? 'openFile' : 'openDirectory']
+    });
+    if (!isRecord(result) || typeof result.canceled !== 'boolean' ||
+        !Array.isArray(result.filePaths) || !result.filePaths.every(file => typeof file === 'string')) return null;
+    return result.canceled ? null : result.filePaths[0] ?? null;
+  } catch {
+    // A native dialog can fail even if present. Keep manual input available.
+    return null;
   }
-  return result.canceled ? null : result.filePaths[0] ?? null;
 }

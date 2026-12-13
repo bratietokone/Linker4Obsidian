@@ -1,106 +1,12 @@
 import { App, Editor, Modal, Notice, Setting } from 'obsidian';
-import { pickLocalPath, openLocalPath, revealLocalPath } from './externalPlatform';
+import { pickLocalPath } from './externalPlatform';
+import { createExternalLink, resolveExternalTarget, readExternalLinkFromWiki, type ExternalFormat, type ExternalKind, type ExternalConfig } from './external-links/paths';
+import { openExternalTarget, type Translate } from './external-links/open';
+export { createExternalLink, resolveExternalTarget, isExternalWikiTarget, readExternalLinkFromWiki, isExecutablePath, type ExternalFormat, type ExternalOpenMode, type ExternalKind, type ExternalConfig } from './external-links/paths';
+export { openExternalTarget } from './external-links/open';
 import { Decoration, DecorationSet, EditorView, ViewPlugin, ViewUpdate, WidgetType } from '@codemirror/view';
 import { EditorState, StateEffect, StateField, type Range } from '@codemirror/state';
-import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
-
-/** Reject URI control characters (including NUL) before accessing the filesystem. */
-function invalidControlChars(text: string): boolean {
-  return [...text].some(char => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127);
-}
-
-export type ExternalFormat = 'markdown' | 'wiki';
-export type ExternalOpenMode = 'open' | 'reveal';
-export type ExternalKind = 'file' | 'directory';
-
-export interface ExternalConfig {
-  externalEnabled: boolean;
-  externalFormat: ExternalFormat;
-  externalOpenMode: ExternalOpenMode;
-}
-
-/** Only local absolute paths are accepted; remote hosts and other URI schemes are not. */
-export function resolveExternalTarget(target: string): string | null {
-  const value = target.trim();
-  if (!value) return null;
-  if (value.startsWith('external:')) {
-    let candidate: string;
-    try { candidate = decodeURIComponent(value.slice('external:'.length)); }
-    catch { return null; }
-    if (invalidControlChars(candidate) || /^(?:\\\\|\/\/)/.test(candidate)) return null;
-    const normalized = path.normalize(candidate);
-    return path.isAbsolute(normalized) ? normalized : null;
-  }
-  if (!/^file:\/\//i.test(value)) return null;
-  try {
-    const url = new URL(value);
-    if (url.protocol !== 'file:' || (url.hostname && url.hostname !== 'localhost') ||
-        url.search || url.hash) return null;
-    const filename = fileURLToPath(url);
-    if (invalidControlChars(filename) || /^(?:\\\\|\/\/)/.test(filename)) return null;
-    return path.isAbsolute(filename) ? path.normalize(filename) : null;
-  } catch { return null; }
-}
-
-export function isExternalWikiTarget(target: string): boolean {
-  return target.startsWith('external:');
-}
-
-export function createExternalLink(absolutePath: string, label: string, format: ExternalFormat): string {
-  const candidate = path.normalize(absolutePath.trim());
-  if (!path.isAbsolute(candidate)) throw new Error('A local absolute path is required.');
-  const fileName = path.basename(candidate) || candidate;
-  const title = (label.trim() || fileName).replace(/[\r\n]/g, ' ').trim();
-  if (format === 'markdown') {
-    const safeLabel = title.replace(/\\/g, '\\\\').replace(/\]/g, '\\]');
-    return '[' + safeLabel + '](<' + pathToFileURL(candidate).href + '>)';
-  }
-  // Encode Wiki delimiters and literal percent signs, preserving readable paths.
-  const wikiPath = candidate.replace(/\\/g, '/').replace(/%/g, '%25')
-    .replace(/\|/g, '%7C').replace(/\[/g, '%5B').replace(/\]/g, '%5D');
-  const safeAlias = title.replace(/\|/g, '¦').replace(/\]/g, ')');
-  return '[[external:' + wikiPath + '|' + safeAlias + ']]';
-}
-
-export function readExternalLinkFromWiki(value: string): { target: string; label: string } | null {
-  if (!isExternalWikiTarget(value)) return null;
-  const separator = value.indexOf('|');
-  const target = separator < 0 ? value : value.slice(0, separator);
-  const resolved = resolveExternalTarget(target);
-  if (!resolved) return null;
-  return { target, label: (separator < 0 ? path.basename(resolved) : value.slice(separator + 1)) || resolved };
-}
-
-export function isExecutablePath(filename: string): boolean {
-  return /\.(exe|com|bat|cmd|ps1|sh|desktop|app|appimage|command|bin|msi|scr|jar|run|lnk|url|vbs|vbe|wsf|hta|reg|scpt|applescript)$/i.test(filename);
-}
-
-type Translate = (key: string, params?: Record<string, string | number>) => string;
-
-export async function openExternalTarget(target: string, mode: ExternalOpenMode, t: Translate): Promise<void> {
-  const filename = resolveExternalTarget(target);
-  if (!filename) { new Notice(t('externalInvalidPath')); return; }
-  let isExecutable: boolean;
-  try {
-    const stat = await fs.promises.stat(filename);
-    const realPath = await fs.promises.realpath(filename);
-    isExecutable = isExecutablePath(filename) || isExecutablePath(realPath) ||
-      (!stat.isDirectory() && process.platform !== 'win32' && (stat.mode & 0o111) !== 0);
-  } catch {
-    new Notice(t('externalMissing', { path: filename }));
-    return;
-  }
-  try {
-    if (mode === 'reveal' || isExecutable) await revealLocalPath(filename);
-    else await openLocalPath(filename);
-  } catch (error) {
-    console.error('Linker: cannot open external file', error);
-    new Notice(t('externalOpenFailed'));
-  }
-}
-
 /** Dialog always permits entering a path, even if the native picker is unavailable. */
 export class ExternalInsertModal extends Modal {
   private selectedPath = '';
@@ -152,9 +58,9 @@ export class ExternalInsertModal extends Modal {
       .addButton(button => button.setButtonText(this.t('cancel')).onClick(() => this.close()))
       .addButton(button => button.setButtonText(this.t('externalInsert')).setCta().onClick(() => {
         try {
-          const target = this.selectedPath.trim();
-          const parsed = target.startsWith('file://') ? resolveExternalTarget(target) : target;
-          if (!parsed || !path.isAbsolute(parsed)) {
+          const target = this.selectedPath;
+          const parsed = /^file:\/\//i.test(target) ? resolveExternalTarget(target) : target;
+          if (!parsed) {
             new Notice(this.t('externalInvalidPath'));
             return;
           }

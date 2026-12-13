@@ -1,9 +1,9 @@
 # Linker desktop E2E tests (Fedora)
 
 These are **real Obsidian** smoke tests, not Obsidian API mocks.
-They cover PR #14's core interactions: Linker activation, native YouTube
-settings, Wiki-link conversion, automatic/manual YouTube behavior, actual
-workspace paste events, trusted keyboard entry and external-link rendering.
+They cover Linker activation, native settings, Wiki-link conversion,
+automatic/manual YouTube behavior, external-link dialogs and Reading View,
+trusted keyboard input, plugin lifecycle, and an isolated clipboard experiment.
 
 ## Requirements
 
@@ -45,17 +45,20 @@ command -v obsidian; do not point the suite at your everyday Obsidian session.
 
 - These checks exercise the actual Obsidian renderer and editor APIs,
   including trusted keyboard text entry and a synthetic Obsidian workspace paste
-  event. They do **not** overwrite the system clipboard or yet cover an actual
-  operating-system Ctrl+V shortcut.
+  event. The new clipboard suite tests **Mod+V** through the desktop input
+  pipeline while substituting a **test-owned in-memory clipboard** for the
+  browser/Electron clipboard APIs; it restores those APIs in `finally` and
+  does not deliberately read or overwrite the user's system clipboard.
+  This is not a full OS clipboard interoperability test.
 - They do not open external files in a system application: those safety cases
   remain in tests/external-links.test.cjs and require a separate native test.
 - Telegram Sync integration is out of scope here; issue #15 will be discussed
   separately before its implementation and dedicated integration tests.
 - E2E is **opt-in and local**. GitHub Actions still runs the fast unit and
   mocked integration tests but does not open Obsidian on shared runners.
-- The original seven E2E cases have passed locally on Fedora with a test-only
-  AppImage (2026-12-13). Newer cases need another local run before being
-  considered verified.
+- On 2026-12-13, the original 18 E2E scenarios passed in both hidden and
+  visible Fedora Obsidian AppImage runs. The new in-memory clipboard scenarios
+  are experimental until separately verified on Fedora.
 
 Run existing fast tests separately:
 
@@ -66,3 +69,16 @@ package-lock.json and GitHub CI so it does not change publishing dependencies.
 Dependencies in tests/e2e/package.json are pinned; initial setup uses
 --no-package-lock. A reproducible nested lockfile can be added later. Running
 npm run test:e2e no longer updates or reinstalls dependencies.
+
+## Clipboard E2E scenarios (experimental)
+
+The `clipboard.e2e.test.mjs` file checks automatic YouTube on/off while
+pressing `Mod+V` with a test-only in-memory clipboard. This does not open
+files or operate on a real user vault. Run just these scenarios with:
+
+    npm run build
+    node scripts/prepare-e2e.cjs
+    OBSIDIAN_E2E_VISIBLE=1 npm --prefix tests/e2e test -- -t "isolated clipboard"
+
+If the desktop shortcut cannot read the substituted clipboard, the test should
+fail rather than silently fall back to mutating the system clipboard.

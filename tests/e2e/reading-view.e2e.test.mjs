@@ -25,7 +25,14 @@ describe('Linker external links in Reading View', () => {
       await app.workspace.getLeaf(false).openFile(file);
       const view = app.workspace.getActiveViewOfType(obsidianModule.MarkdownView);
       if (!view) throw new Error('No Markdown view');
-      await view.setMode('preview');
+      // Use Obsidian's supported view-state transition: setMode() is not a
+      // public mode-switching API and threw "e.show is not a function" in
+      // the isolated Fedora AppImage run.
+      await view.setState({ ...view.getState(), file: file.path, mode: 'preview' },
+        { history: false });
+      if (view.getMode() !== 'preview') {
+        throw new Error('Obsidian did not enter Reading View: ' + view.getMode());
+      }
 
       await waitUntil({
         message: 'The file link was not rendered in Reading View',

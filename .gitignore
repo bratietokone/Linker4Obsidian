@@ -33,3 +33,14 @@ Thumbs.db
 
 # The compiled plugin is a release artifact, not source code (Obsidian template).
 main.js
+
+# Local security configuration and audit output
+.npmrc
+!.npmrc.example
+.netrc
+.npm-audit-report.json
+npm-audit-report.json
+gitleaks-report.*
+*-privacy-audit.txt
+*.bundle
+*.kdbx

@@ -7,12 +7,10 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 
 function getElectron(): unknown {
   // Electron is provided by Obsidian. The dynamic load stays isolated here.
-  // eslint-disable-next-line @typescript-eslint/no-require-imports -- Runtime Electron modules are not npm dependencies
   return require('electron') as unknown;
 }
 function getRemote(): unknown {
   // Optional compatibility fallback (not part of the packaged plugin).
-  // eslint-disable-next-line @typescript-eslint/no-require-imports -- Runtime Electron modules are not npm dependencies
   return require('@electron/remote') as unknown;
 }
 function asShell(value: unknown): NativeShell | null {

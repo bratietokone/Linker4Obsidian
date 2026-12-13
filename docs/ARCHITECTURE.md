@@ -6,7 +6,7 @@ without changing link rules, UI, persisted settings or command behavior.
 
 | Module | Responsibility |
 | --- | --- |
-| main.ts | Plugin lifecycle, external command registration and editor orchestration |
+| main.ts | Plugin lifecycle, external command registration and module wiring |
 | conversion/controller.ts | Manual command registration, preview locks, confirmed note/vault writes |
 | settings/model.ts | Persisted settings validation and types |
 | settings/tab.ts | Native settings UI, narrow host interface |
@@ -17,6 +17,7 @@ without changing link rules, UI, persisted settings or command behavior.
 | conversion/plan.ts | Confirmed conversion fingerprints and per-line edits |
 | conversion/confirmation.ts | Preview examples and confirmation dialog |
 | markdown/ | Protected line/document scanning |
+| editor/automatic.ts | Automatic conversion listeners, live settings and per-editor reentrancy guards |
 | editor/changes.ts | Shared changed-range and edit types |
 | external-links/ | Local path validation and filesystem opening |
 | externalLinks.ts | External link editor and modal integration |
@@ -25,6 +26,7 @@ without changing link rules, UI, persisted settings or command behavior.
 Dependency direction: UI/orchestration calls transformation and path rules,
 not the reverse. The transformation bundle requires no runtime Obsidian,
 Electron or CodeMirror imports; unit tests exercise it independently.
-No new dependencies. Remaining work includes extracting editor listeners, resolving the originating editor
-(A06), reviewing popout event handling, performance measurements and
-desktop acceptance. No claim of complete Markdown coverage.
+No new dependencies. Remaining work includes resolving the originating editor (A06), reviewing
+popout event handling, performance measurements and desktop acceptance.
+The automatic listener extraction retains the active-file lookup and
+microtask guards unchanged; those are reviewed separately. No claim of complete Markdown coverage.

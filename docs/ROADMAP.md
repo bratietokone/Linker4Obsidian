@@ -63,3 +63,9 @@ its CI passed (run 49161963538). The first isolated Fedora 45 VM run
 passed all 20 existing desktop cases in 8.65 seconds at aa554cd; both
 lockfile audits reported zero findings. Additional native and new regression
 scenarios are still pending. See the integration acceptance record.
+
+The automatic editor conversion listeners and per-view reentrancy guard
+are now isolated in editor/automatic.ts. The registration order, live
+settings lookup, manual-conversion guard and transformation behavior are
+unchanged. CI and desktop acceptance of this move remain pending; A06
+(originating editor/file) is the next behavior change.

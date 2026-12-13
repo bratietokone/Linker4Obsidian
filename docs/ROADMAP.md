@@ -1,0 +1,43 @@
+# Development roadmap
+
+Baseline 0.5.1; maintainer approved proceeding with incremental audit and
+refactoring on 2026-12-13. See [code audit](CODE_AUDIT.md). This is a working
+sequence, not a release schedule. No new release or version bump without
+separate maintainer approval.
+
+## Technical work
+
+- [ ] Record findings and acceptance criteria; regression tests first.
+- [ ] Shared Markdown protection, in focused stages: comments first,
+      then remaining code/container/frontmatter edge cases (A02).
+- [ ] Normalize settings and preserve existing data.json keys (A05).
+- [ ] Separate external-link path rules, application operations and UI
+      from platform adapters; harden behavior separately (A04/A08/A11).
+- [ ] Safe conversion plans and editor integration (A01/A03/A06/A07).
+- [ ] Extract settings UI, Wiki/YouTube rules, conversion and editor
+      orchestration from main as responsibilities justify it (A11/A12).
+- [ ] Measure performance on synthetic documents/vaults and improve hot
+      paths only with evidence (A09/A10).
+- [ ] Extend regression suite; review coverage by critical behavior (A13).
+- [ ] On isolated Fedora VM: validate PR #27 clean E2E dependency install,
+      compatibility smoke checks and all 20 real tests; add actual clipboard,
+      file-picker, open/reveal and vault-wide cases as isolation permits.
+- [ ] Validate refactoring in real Obsidian, repeat audit; expand OS/version
+      coverage before claiming cross-platform compatibility.
+
+## Functional work (separate design and approval)
+
+1. Telegram Sync / background vault events ([#15](https://github.com/bratietokone/Linker4Obsidian/issues/15)).
+2. Auto Link Title (separate proposal; no network access without explicit design).
+3. Read-only attachment audit, exclusions, preview and report.
+4. Optional, confirmed trash operation only after audit accuracy is validated.
+
+## Engineering rules
+
+Use small focused PRs; separate behavior-preserving moves from behavior changes
+where feasible. Prefer logical module boundaries, not arbitrary line counts.
+Avoid new dependencies unless justified. Preserve existing link formats,
+settings, locales and Obsidian 1.8.7 compatibility. Keep development artifacts
+and private data out of the repository. No GUI or system clipboard tests on
+the ordinary desktop; use a dedicated VM without shared home/clipboard.
+CI success alone does not establish native or E2E compatibility.

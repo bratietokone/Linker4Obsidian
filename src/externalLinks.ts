@@ -1,6 +1,7 @@
 import { App, Editor, Modal, Notice, Setting } from 'obsidian';
 import { pickLocalPath, openLocalPath, revealLocalPath } from './externalPlatform';
-import { Decoration, DecorationSet, EditorView, ViewPlugin, ViewUpdate, WidgetType } from '@codemirror/view';
+import { scanMarkdownLine, type MarkdownComment } from './markdown/protectedLine';
+import { Decoration, DecorationSet, EditorView, ViewPlugin, WidgetType } from '@codemirror/view';
 import { EditorState, StateEffect, StateField, type Range } from '@codemirror/state';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -197,7 +198,7 @@ export function collectRenderableExternalLinks(text: string): ExternalMatch[] {
   let offset = 0;
   let frontmatter = false;
   let fence: { char: string; width: number } | null = null;
-  let comment = false;
+  let comment: MarkdownComment | null = null;
   for (let n = 0; n < lines.length; n++) {
     const sourceLine = lines[n];
     if (sourceLine === undefined) continue;
@@ -213,7 +214,7 @@ export function collectRenderableExternalLinks(text: string): ExternalMatch[] {
       offset += sourceLine.length;
       continue;
     }
-    const marker = /^ {0,3}(`{3,}|~{3,})/.exec(line);
+    const marker = comment ? null : /^ {0,3}(`{3,}|~{3,})/.exec(line);
     if (fence) {
       if (marker && marker[1][0] === fence.char && marker[1].length >= fence.width &&
           line.slice(marker[0].length).trim() === '') fence = null;
@@ -225,34 +226,9 @@ export function collectRenderableExternalLinks(text: string): ExternalMatch[] {
       offset += sourceLine.length;
       continue;
     }
-    let masked = '', inlineTicks = 0;
-    for (let i = 0; i < line.length;) {
-      if (comment) {
-        const end = line.indexOf('-->', i);
-        if (end === -1) { masked += ' '.repeat(line.length - i); break; }
-        masked += ' '.repeat(end + 3 - i);
-        i = end + 3;
-        comment = false;
-        continue;
-      }
-      if (!inlineTicks && line.startsWith('<!--', i)) {
-        comment = true;
-        continue;
-      }
-      if (line[i] === '`') {
-        let end = i + 1;
-        while (line[end] === '`') end++;
-        const count = end - i;
-        if (!inlineTicks) inlineTicks = count;
-        else if (inlineTicks === count) inlineTicks = 0;
-        masked += ' '.repeat(count);
-        i = end;
-        continue;
-      }
-      masked += inlineTicks ? ' ' : line[i];
-      i++;
-    }
-    result.push(...collectLinks(masked, offset));
+    const scanned = scanMarkdownLine(line, comment);
+    comment = scanned.comment;
+    result.push(...collectLinks(scanned.masked, offset));
     offset += sourceLine.length;
   }
   return result;

@@ -7,6 +7,7 @@ import { createExternalLink, resolveExternalTarget, isExecutablePath, readExtern
   getExternalEditorExtension, handleExternalAnchorClick, ExternalInsertModal, openExternalTarget, collectRenderableExternalLinks,
   type ExternalFormat, type ExternalOpenMode } from './externalLinks';
 import { pickLocalPath } from './externalPlatform';
+import { scanMarkdownLine, type MarkdownComment } from './markdown/protectedLine';
 import { TRANSLATIONS, localeFromLanguage, type TranslationKey, type UiLocale, type LanguagePreference } from './locales';
 
 type Behavior = 'link' | 'embed';
@@ -132,7 +133,7 @@ function transformText(
   let pos = 0;
   let inFrontmatter = false;
   let inFence: { marker: string; width: number } | null = null;
-  let inComment = false;
+  let comment: MarkdownComment | null = null;
   let index = 0;
   // Preserve original line endings (CRLF included).
   const lines = text.match(/[^\n]*\n|[^\n]+$/g) || [];
@@ -149,7 +150,7 @@ function transformText(
     } else if (inFrontmatter) {
       skip = true;
       if (trimmed === '---' || trimmed === '+++' || trimmed === '...') inFrontmatter = false;
-    } else {
+    } else if (!comment) {
       const fence = /^ {0,3}(`{3,}|~{3,})/.exec(line);
       if (inFence) {
         skip = true;
@@ -163,14 +164,13 @@ function transformText(
       }
     }
 
-    // Avoid rewriting HTML comments, even when they cover multiple lines.
-    if (!skip && (inComment || line.includes('<!--'))) {
-      const start = inComment ? 0 : line.indexOf('<!--');
-      const end = line.indexOf('-->', start + (inComment ? 0 : 4));
-      if (start >= 0 && end < 0) inComment = true;
-      if (end >= 0) inComment = false;
-      // Conservative: don't change links on a line with comments.
-      skip = true;
+    // Be conservative for transformations: preserve entire comment-bearing
+    // lines, including native Obsidian %% comments. The shared scanner keeps
+    // comment state across lines and ignores markers inside inline code.
+    if (!skip) {
+      const scanned = scanMarkdownLine(line, comment);
+      comment = scanned.comment;
+      skip = scanned.hasComment;
     }
     if (skip) {
       result += wholeLine;

@@ -30,6 +30,17 @@ function eq(input, expected, s = defaults, touch) {
   return outcome;
 }
 const tests = [
+  // Regression: native comments, consecutive comments, and fence markers inside comments.
+  () => eq("%% [[x.pdf]] %%\n[[x.pdf]]", "%% [[x.pdf]] %%\n![[x.pdf]]"),
+  () => eq("%%\n[[x.pdf]]\n%%\n[[x.pdf]]", "%%\n[[x.pdf]]\n%%\n![[x.pdf]]"),
+  () => eq("%%\n```\n[[x.pdf]]\n%%\n[[x.pdf]]", "%%\n```\n[[x.pdf]]\n%%\n![[x.pdf]]"),
+  () => eq("<!-- done --> <!--\n[[x.pdf]]\n-->\n[[x.pdf]]", "<!-- done --> <!--\n[[x.pdf]]\n-->\n![[x.pdf]]"),
+  () => eq("<!--\n```\n[[x.pdf]]\n-->\n[[x.pdf]]", "<!--\n```\n[[x.pdf]]\n-->\n![[x.pdf]]"),
+  () => eq("`%%` [[x.pdf]]\n[[x.pdf]]", "`%%` ![[x.pdf]]\n![[x.pdf]]"),
+  () => eq("`<!--` [[x.pdf]]\n[[x.pdf]]", "`<!--` ![[x.pdf]]\n![[x.pdf]]"),
+  () => eq("```\n%%\n<!--\n```\n[[x.pdf]]", "```\n%%\n<!--\n```\n![[x.pdf]]"),
+  () => eq("%%\nhttps://youtu.be/dQw4w9WgXcQ\n%%\nhttps://youtu.be/dQw4w9WgXcQ", "%%\nhttps://youtu.be/dQw4w9WgXcQ\n%%\n![](https://www.youtube.com/watch?v=dQw4w9WgXcQ)"),
+  () => eq("%%\r\n[[x.pdf]]\r\n%%\r\n[[x.pdf]]", "%%\r\n[[x.pdf]]\r\n%%\r\n![[x.pdf]]"),
   () => eq('[[Notes/My note]]', '[[Notes/My note]]'),
   () => eq('[[note.md|Name]]', '[[note.md|Name]]'),
   () => eq('[[pic]]', '![[pic]]'),

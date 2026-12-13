@@ -94,6 +94,29 @@ const t = (key, params={}) => key + (params.path || '');
   const rendered = __test.collectRenderableExternalLinks(markdown);
   assert.deepEqual(rendered.map(match => match.label), ['Visible', 'Visible image']);
 
+  const commentMarkdown = [
+    '%% [[external:/tmp/hidden.pdf|Hidden]] %% [[external:/tmp/visible.pdf|Visible]]',
+    '%%',
+    '\x60\x60\x60',
+    '[[external:/tmp/hidden.pdf|Hidden]]',
+    '%%',
+    '<!-- done --> <!--',
+    '[[external:/tmp/hidden.pdf|Hidden]]',
+    '-->',
+    '\x60%%\x60 [[external:/tmp/visible.pdf|Visible after inline code]]',
+    '\x60\x60\x60',
+    '%%',
+    '\x60\x60\x60',
+    '[[external:/tmp/visible.pdf|Visible after fence]]'
+  ].join('\n');
+  const commentLinks = __test.collectRenderableExternalLinks(commentMarkdown);
+  assert.deepEqual(commentLinks.map(link => link.label),
+    ['Visible', 'Visible after inline code', 'Visible after fence']);
+  for (const link of commentLinks) {
+    assert.equal(commentMarkdown.slice(link.from, link.to),
+      '[[external:/tmp/visible.pdf|' + link.label + ']]');
+  }
+
   // A state-level decoration provider must rebuild in BOTH directions,
   // even without doc/selection changes. The view's actual DOM is tested in E2E.
   const config = {externalEnabled:true, externalFormat:'wiki', externalOpenMode:'open'};

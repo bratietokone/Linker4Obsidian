@@ -1,0 +1,51 @@
+# Code audit — 2026-12-13
+
+Baseline: main at `5528f15ecbcd9a0101c49f4a09f7d51367811d22` (version 0.5.1).
+Scope: static review of source, tests, build and previously reported community
+findings. This is not a security certification or a performance benchmark.
+Issues [#9](https://github.com/bratietokone/Linker4Obsidian/issues/9) and [#16](https://github.com/bratietokone/Linker4Obsidian/issues/16) remain relevant.
+
+## Findings and acceptance criteria
+
+| ID | Priority | Finding | Acceptance |
+| --- | --- | --- | --- |
+| A01 | P1 | Confirmation recomputes transformations against changed content or settings, so the preview can become stale. | Reject or re-preview stale plans; preserve fresh data with vault.process and editor-aware writes. |
+| A02 | P1 | Incomplete Markdown protection; divergent comment/fence handling in transformText and external decorations. | Regression tests for native and HTML comments, code, frontmatter, nested/indented fences and multiline spans; shared rules where practical. |
+| A03 | P1 | Editor changes use an envelope around multiple disjoint ranges. | Only transform actually touched links; preserve other links and selections. |
+| A04 | P1 | External path handling needs review for special files, platform-specific paths, symlink/TOCTOU and launcher behavior. | Consistent validation on create/open, reject unsupported targets, platform-specific regressions; document residual OS limits. |
+| A05 | P1 | Loaded settings are cast without runtime validation. | Normalize malformed fields and preserve valid older settings, defaults and keys. |
+| A06 | P2 | Editor logic uses global active file; popout and split editors need verification. | Resolve the originating editor/file, test multi-editor behavior. |
+| A07 | P2 | Entire editor buffers are replaced and confirmation operations can overlap. | Minimal edits, cursor/selection and undo regression checks; guard duplicate operations. |
+| A08 | P2 | Picker rejection can escape; link path/label round trips need tests. | Graceful fallback and exact supported path/label round trips. |
+| A09 | P2 | External decoration rebuilds parse entire documents on selection changes; live transforms scan entire documents. | Measure synthetic workloads before optimizing; avoid redundant scans without changing output. |
+| A10 | P3 | Extension sets rebuilt per link; sequential vault scan; no progress/cancellation. | Measure first, cache rules as appropriate and design cancellable scan. |
+| A11 | P2 | main.ts and externalLinks.ts mix responsibilities. | Incremental extraction by purpose, no arbitrary file-length rule or gratuitous abstractions. |
+| A12 | P2 | Three lint warnings at baseline. | Remove unused import; investigate popout document handling and settings API without raising minAppVersion. |
+| A13 | P2 | Regression gaps: whole-vault apply/cancel, stale plans, multi-editor, OS shell, Markdown edge cases. | Add focused unit/integration coverage and actual desktop cases in isolated VM. |
+
+P1/P2/P3 express proposed engineering priority, not CVSS or confirmed exploit
+severity. A01/A03/A05 describe observable implementation behavior; platform
+risks and performance hypotheses require targeted validation.
+
+## Existing safeguards
+
+Typed translations, isolated Electron adapter, local-only current feature
+set, explicit confirmation before vault-wide conversion, fresh vault.process
+writes for closed notes, executable checks and existing 20 desktop scenarios.
+Do not weaken these during refactoring. CI verifies builds, unit/integration
+tests, history scanning and lockfiles, but does not run desktop tests.
+
+The last 20/20 desktop pass was with the original E2E dependency tree.
+PR #27 has zero reported npm findings and green CI, but must be tested in an
+isolated VM before merge. No real user vault, clipboard or external files in
+test fixtures.
+
+## First implementation scope
+
+A02: share single-line comment/inline-code masking for HTML and native
+Obsidian comments; prevent comment-contained fences from changing outer
+fence state. Preserve the existing conservative whole-comment-line policy for
+text transformations, while allowing visible prose links in editor decorations.
+Add regressions for both consumers. Remove the unused ViewUpdate import
+(A12). This does not resolve multiline inline-code, nested fences, indented
+code, all Markdown edge cases, or the remaining audit findings.

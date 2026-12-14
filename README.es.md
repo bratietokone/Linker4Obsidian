@@ -168,11 +168,15 @@ GitHub Actions ejecuta las mismas comprobaciones.
 
 ## Propuestas (aún no disponibles en 0.6.0)
 
-- **Correcciones y compatibilidad:** revisar las [advertencias de Obsidian Community (Issue #9)](https://github.com/bratietokone/Linker4Obsidian/issues/9), especialmente la seguridad de las rutas externas y Obsidian 1.8.7+.
-- **Auditoría de adjuntos:** analizar archivos de la bóveda, mostrar posibles adjuntos sin referencias, ofrecer vista previa, informes y exclusiones. El primer paso será **solo lectura**.
-- **Limpieza opcional:** en una fase futura, después de discusión y pruebas locales, considerar mover a la papelera únicamente los archivos seleccionados expresamente. No se prevé borrado automático ni permanente.
+Linker seguirá centrado en crear, convertir, dar formato, analizar y mantener enlaces.
 
-Son propuestas y **no funciones existentes ni fechas de lanzamiento**.
+- **Link Cleaner:** eliminación conservadora de parámetros de seguimiento conocidos y normalización de URL.
+- **Link Formatting:** reglas configurables por dominio para títulos y presentación de enlaces.
+- **Attachment Audit:** detección de adjuntos ausentes y archivos sin referencias detectadas, en modo de solo lectura, con evidencias, exclusiones e informes. El traslado selectivo a la papelera requiere diseño y pruebas independientes.
+- **External Link Maintenance:** comprobación de disponibilidad bajo demanda y vista previa de la reparación de enlaces a archivos y carpetas locales trasladados.
+- **Compatibilidad y calidad del código:** seguir revisando las [observaciones de Obsidian Community (Issue #9)](https://github.com/bratietokone/Linker4Obsidian/issues/9), sin debilitar las protecciones ni cambiar la compatibilidad sin aprobación.
+
+Consulta la [hoja de ruta](docs/ROADMAP.md). Son líneas de desarrollo futuro, **no funciones existentes, un orden de implementación definitivo ni fechas de lanzamiento**.
 
 ## Enlaces
 

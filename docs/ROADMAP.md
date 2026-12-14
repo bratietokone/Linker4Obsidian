@@ -1,13 +1,38 @@
 # Development roadmap
 
-Baseline 0.5.1; maintainer approved proceeding with incremental audit and
-refactoring on 2026-12-13. See [code audit](CODE_AUDIT.md). This is a working
-sequence, not a release schedule. No new release or version bump without
-separate maintainer approval.
+Current stable baseline: [0.6.0](https://github.com/bratietokone/Linker4Obsidian/releases/tag/0.6.0), published 2026-12-14. The maintainer agreed on the product direction below on 2026-12-14. This is a working plan, not a release schedule or blanket approval to implement every idea. No new release or version bump without separate maintainer approval.
 
-## Technical work
+## Product direction
 
-- [x] Record findings and acceptance criteria; regression tests first (PR #28; pending merge).
+Linker creates, converts, formats, analyzes and maintains links in Obsidian.
+New features must directly support work with links to notes, attachments,
+local files/folders or web resources. Preserve the existing fast commands and
+opt-in automation; do not make everyday link insertion depend on a management
+dashboard. Do not expand into a general file manager, image editor, note/tag
+manager, web clipper, synchronization tool or graph replacement.
+
+Build focused tools with reusable link-analysis components where justified.
+A universal Link Manager or a standalone global audit dashboard is not a
+current requirement. Design boundaries and extension points early; avoid
+premature infrastructure or arbitrary file-size/line-count limits.
+
+## Release 0.6.0 checkpoint
+
+- Published from merge commit `edaf65f` after CI, 45/45 isolated Fedora E2E cases
+  and a successful Community Preview on `0835656`.
+- Published-release Community review: Completed; no blocking errors; main.js
+  and styles.css attestations, dependency checks, obfuscation check and
+  byte-for-byte main.js build verification passed.
+- The maintainer confirmed the update through Obsidian and preservation of
+  existing settings. Independent Windows/macOS and minimum-version tests
+  remain outstanding. The final report did not include a separate network
+  requests result.
+- Remaining Community warnings are tracked in [Issue #9](https://github.com/bratietokone/Linker4Obsidian/issues/9#issuecomment-7704680191)
+  and its [final release review comment](https://github.com/bratietokone/Linker4Obsidian/issues/9#issuecomment-7704966685).
+
+## Technical work (historical refactoring baseline)
+
+- [x] Record findings and acceptance criteria; regression tests first (PR #28, later integrated).
 - [x] Shared conservative Markdown protection for tested cases (A02;
       complex renderer semantics remain a limitation).
 - [x] Normalize settings and preserve existing data.json keys (A05).
@@ -30,8 +55,88 @@ separate maintainer approval.
 
 1. Initial new-note processing ([#15](https://github.com/bratietokone/Linker4Obsidian/issues/15)): implemented for 0.6.0 with opt-in bounded importer processing; later updates to existing notes remain manual.
 2. Auto Link Title: implemented for 0.6.0 with opt-in automatic network requests and explicit manual actions; see [design and limits](WEB_LINK_TITLES.md).
-3. Read-only attachment audit, exclusions, preview and report.
-4. Optional, confirmed trash operation only after audit accuracy is validated.
+### Next directions
+
+These four directions are agreed; their exact scope, implementation order,
+UX and release allocation still require discussion. The maintainer expressed
+particular interest in Link Cleaner and Link Formatting. Suggested first
+design discussion: Link Cleaner, followed by Link Formatting. Technical
+review fixes continue as a separate track rather than being forgotten or
+mixed into unrelated feature changes.
+
+| Direction | Intended practical value |
+| --- | --- |
+| Link Cleaner | Remove known tracking parameters without breaking functional URL parameters; conservative normalization and optional preview of existing links. Short URL expansion is a separate, explicitly authorized network feature. |
+| Link Formatting | Extend existing link/title rules with configurable domain-based formatting (e.g. GitHub repositories/issues, YouTube, Wikipedia). Preserve custom labels and existing behavior unless a user chooses otherwise. General page-title fallback and explicit rule precedence should be designed. |
+| Attachment Audit | Read-only discovery of attachments without detected references and links to missing attachments; evidence, exclusions, preview and reporting. Support standard Wiki/Markdown references and evaluate additional sources (properties, Canvas, HTML, Linker local links); disclose unsupported/dynamic sources. |
+| External Link Maintenance | Check availability of existing Linker file/folder targets on demand; distinguish missing, inaccessible and ambiguous targets. Preview base-path changes and candidate repairs, including moved files; never assume a matching filename proves identity. |
+
+### Shared link analysis
+
+Reuse a narrow common representation of link occurrences, targets, source
+locations, resolution results and uncertainty where the actual use cases
+justify it. Separate parsing, resolution, classification, action planning
+and UI; keep pure analysis independently testable. Do not replace Obsidian's
+native backlink or graph tools. A whole-vault index, universal manager,
+continuous background checks, web availability checking and cross-device
+path mapping are possible later discussions, not approved implementation scope.
+
+### Safety and interaction principles
+
+- Manual analysis and maintenance are read-only by default. Keep existing
+  automation settings and privacy defaults unchanged; any new automation
+  must be separately designed and explicitly opt-in.
+- No network requests just to enumerate URLs or remove known tracking
+  parameters. Any expansion or remote check needs explicit consent and
+  existing documented network-policy limits. Preserve functional parameters,
+  signed/authentication URLs and fragments; ambiguous cases should be skipped
+  or shown for review, not rewritten blindly.
+- For existing-note/bulk changes, show a preview of exact edits, preserve
+  unrelated text, labels and open editor buffers, revalidate stale plans and
+  require confirmation. Do not automatically rewrite entire vaults.
+- Absence of detected references is not proof that an attachment is unused.
+  Missing or stale metadata and unhandled/dynamic references must be reported
+  conservatively. Protect notes, Canvas, service/plugin files and user-defined
+  exclusions; never delete external files.
+- Cleanup, if separately approved after audit accuracy is established, moves
+  only explicitly selected and freshly rechecked vault files to trash through
+  the supported API. No automatic or permanent deletion. No cleanup when
+  evidence is incomplete or a file has changed since review.
+- Keep the existing desktop-only scope and Obsidian 1.8.7 minimum unless a
+  separate compatibility decision is approved.
+
+## Continuing Obsidian Community review work
+
+[Issue #9](https://github.com/bratietokone/Linker4Obsidian/issues/9) remains the
+source of truth for individual findings. Do not close it just because 0.6.0
+passed moderation. Work in focused PRs with regression coverage and record
+the outcome for each item.
+
+- [ ] Investigate and fix window timer compatibility; cover popout windows,
+      cancellation/unload and Node test behavior.
+- [ ] Evaluate declarative settings API / search on Obsidian 1.13+ while
+      preserving the old supported minimum. Legacy display remains intentional
+      until a compatible approach is validated.
+- [ ] Evaluate Obsidian createEl for the inert title-extraction template and
+      safer HTML parsing alternatives. Preserve isolation and text-only output.
+- [ ] Investigate ribbon CSS specificity / supported visibility mechanisms
+      without regressing startup, layout and toggle behavior.
+- [ ] Reproduce Community-only unsafe TypeScript diagnostics; examine Node
+      type resolution and Electron runtime boundaries. Fix real problems;
+      document demonstrated false positives, not assumed ones.
+- [ ] Investigate supported Electron alternatives to dynamic require while
+      retaining manual fallback and existing external-path protections.
+- [ ] Review intentional control-character filtering and justify retained
+      rules; do not weaken input validation to silence lint.
+- [ ] Retain narrow external filesystem access and explicit vault enumeration
+      with documented behavior; verify limits during further changes.
+- [ ] Expand native and minimum-version acceptance coverage. Keep the two
+      resolved blocking lint rules enforced in CI; repeat Community review
+      when preparing the next release.
+
+No blanket rule suppression or raising minAppVersion just to silence review.
+Remaining warnings may be accepted with a specific technical justification,
+not treated as proof of safety or automatically as defects.
 
 ## Engineering rules
 

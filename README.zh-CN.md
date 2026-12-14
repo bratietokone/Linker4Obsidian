@@ -168,11 +168,15 @@ GitHub Actions 会执行相同的检查。
 
 ## 后续设想（0.6.0 尚未实现）
 
-- **兼容性与代码质量：** 处理 [Obsidian Community 审查警告（Issue #9）](https://github.com/bratietokone/Linker4Obsidian/issues/9)，同时保持外部路径安全和 Obsidian 1.8.7+ 兼容性。
-- **附件审计：** 设计独立的扫描和报告模块，识别可能未被引用的附件，提供预览与排除规则。初始版本**只读，不删除文件**。
-- **以后再考虑清理：** 经单独讨论和本地测试后，才考虑将用户明确选择的文件移动到回收站。不计划自动删除或永久删除。
+Linker 将继续专注于链接的创建、转换、格式化、分析和维护。
 
-以上仅为建议，**不是已实现的功能或已确定的发布时间表**。
+- **Link Cleaner：** 谨慎移除已知的跟踪参数并规范化 URL。
+- **Link Formatting：** 按域名配置链接标题与展示格式的规则。
+- **Attachment Audit：** 以只读方式发现缺失的附件和未检测到引用的文件，提供依据、排除规则及报告。选择性移至回收站的功能须单独设计和测试。
+- **External Link Maintenance：** 按需检查外部本地文件和文件夹的可用性，并预览移动后链接的修复方案。
+- **兼容性与代码质量：** 继续处理 [Obsidian Community 审查意见（Issue #9）](https://github.com/bratietokone/Linker4Obsidian/issues/9)，不削弱安全保护，也不擅自更改兼容性要求。
+
+详见[开发路线图](docs/ROADMAP.md)。以上为未来发展方向，**并非已实现的功能、确定的实现顺序或发布时间表**。
 
 ## 相关链接
 

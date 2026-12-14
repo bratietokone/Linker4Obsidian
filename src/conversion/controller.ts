@@ -66,10 +66,10 @@ export class ConversionController {
   }
 
   private isOnlyReadingView(file: TFile, view: MarkdownFileInfo): boolean {
+    if (!(view instanceof MarkdownView) || view.getMode() !== 'preview') return false;
     const matching = this.app.workspace.getLeavesOfType('markdown').filter(leaf =>
       leaf.view instanceof MarkdownView && leaf.view.file === file);
-    return matching.length === 1 && matching[0].view === view &&
-      view instanceof MarkdownView && view.getMode() === 'preview';
+    return matching.length === 1 && matching[0].view === view;
   }
 
   private async previewCurrent(editor: Editor | null, view: MarkdownFileInfo): Promise<void> {

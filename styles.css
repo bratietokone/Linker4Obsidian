@@ -1,0 +1,4 @@
+/* Hide only Linker's ribbon item; leave Obsidian's normal layout intact. */
+.linker-conversion-ribbon.linker-conversion-ribbon-hidden {
+  display: none !important;
+}

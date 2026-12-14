@@ -14,7 +14,18 @@ Prepared 2026-12-14 from tested main commit 3df7f1e. This is a preparation recor
 
 ## Advisory warnings
 
-The candidate removes two redundant regex escapes and adds a reason to the existing narrowly scoped inert-template lint directive. Remaining warnings are intentionally not suppressed: window timers (services and importer lifecycle), ribbon visibility (host-specific inline override validated locally), declarative settings (compatibility), control characters (intentional URL/label validation), template creation and HTML parsing. The parser never attaches received nodes to the active document; it returns normalized text only. Native requestUrl limits are documented in [WEB_LINK_TITLES.md](WEB_LINK_TITLES.md) and the README. A fresh lint and Community preview are required; local ESLint cannot substitute for the directory scanner.
+The candidate removes two redundant regex escapes and adds a reason to the existing narrowly scoped inert-template lint directive. Remaining warnings are intentionally not suppressed: window timers (services and importer lifecycle), declarative settings (compatibility), control characters (intentional URL/label validation), template creation and HTML parsing. The parser never attaches received nodes to the active document; it returns normalized text only. Native requestUrl limits are documented in [WEB_LINK_TITLES.md](WEB_LINK_TITLES.md) and the README. A fresh lint and Community preview are required; local ESLint cannot substitute for the directory scanner.
+
+## Community preview 2026-12-14 (a75ea00): Failed
+
+The actual directory scanner flagged two blocking rules that baseline local CI did not catch:
+
+- `obsidianmd/no-static-styles-assignment` at src/main.ts:98. Replace the direct style override with a scoped class and ship styles.css through CI, isolated E2E staging and the attested release.
+- `obsidianmd/no-unsupported-api` on 33 lines in src/settings/tab.ts. All reported lines access the application's own `this.plugin.settings` property, not new settings UI methods. The settings host is now a separate explicit interface with a getLinkerSettings callback, not a Plugin intersection or a member called plugin. The same settings data and old display API remain; do not raise minAppVersion simply to satisfy an apparent symbol-resolution false positive. A new Community preview is needed to verify the diagnosis.
+
+Both rules are now errors in local ESLint as well. The scanner also flagged Node built-ins and Electron adapter calls as unsafe; these warnings are not reproduced by the installed typed local checker, so their cause is not yet confirmed. Keep the existing runtime validation and do not suppress scanner findings. Other warnings include timers, the legacy settings API, control-character regexes and inert template parsing. Dependencies passed in the directory preview.
+
+CI 49318999910 and Fedora E2E (45/45, 10 files, 22.61s) passed for a75ea00 before these changes. The updated candidate needs fresh CI, desktop checks and directory preview.
 
 ## Release gates
 
@@ -24,4 +35,4 @@ The candidate removes two redundant regex escapes and adds a reason to the exist
 - [ ] Maintainer explicitly approves merge and automatic publication.
 - [ ] Verify the 0.6.0 tag, GitHub assets and attestations, then verify the Community release review.
 
-No change to the minimum app version, dependency versions, runtime network policy, plugin ID, release workflow or attachment audit scope. Windows/macOS and minimum-version native testing remain unverified. Keep #9 open for remaining compatibility work.
+No change to the minimum app version, dependency versions, runtime network policy, plugin ID, attachment audit scope. The release workflow now includes styles.css as a required attested asset. Windows/macOS and minimum-version native testing remain unverified. Keep #9 open for remaining compatibility work.

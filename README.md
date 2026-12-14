@@ -39,9 +39,9 @@ This is the recommended way to install and receive published updates on Windows,
 
 For a specific GitHub release or an unreleased test build:
 
-1. Get the tested `main.js` and `manifest.json` from [GitHub Releases](https://github.com/bratietokone/Linker4Obsidian/releases) or from the CI artifact for your development branch. Release **0.6.0 has two individual assets, not an installation ZIP**. Older releases may include ZIPs.
+1. Get the tested `main.js`, `manifest.json` and `styles.css` from [GitHub Releases](https://github.com/bratietokone/Linker4Obsidian/releases) or from the CI artifact for your development branch. Release **0.6.0 has three individual assets, not an installation ZIP**. Older releases may include ZIPs.
 2. Find the folder of your **Obsidian vault** (not the Obsidian application). Create `.obsidian/plugins/linker/` inside it.
-3. Place `main.js` and `manifest.json` in that folder:
+3. Place `main.js`, `manifest.json` and `styles.css` in that folder:
 
    ```text
    YourVault/
@@ -49,7 +49,8 @@ For a specific GitHub release or an unreleased test build:
        └── plugins/
            └── linker/
                ├── manifest.json
-               └── main.js
+               ├── main.js
+               └── styles.css
    ```
 
 4. Restart Obsidian or reload community plugins, then enable **Linker** under **Settings → Community plugins**. Open its settings.
@@ -170,7 +171,7 @@ GitHub Actions runs the same checks on pushes and pull requests. The plugin uses
 2. Develop on a **separate Git branch / pull request**, preserving the stable release. Run `npm ci`, `npm run validate`, `npm run typecheck`, `npm run lint`, `npm run build`, and `npm test`. GitHub CI also checks reproducible builds and provides an installable test artifact.
 3. The maintainer tests the artifact and, where relevant, the local source build **in desktop Obsidian on their own system**, including regression tests for links, attachments, YouTube, and settings. Address any findings before proceeding.
 4. **Only after a separate explicit release decision** update `manifest.json` and `package.json` to the approved `X.Y.Z` version, and add release notes to the relevant CHANGELOG files. Merging a version change into `main` triggers automatic publication, so never change the manifest version as part of an unapproved test.
-5. The [Publish Linker release workflow](https://github.com/bratietokone/Linker4Obsidian/actions/workflows/release.yml) validates, builds, tests, attests and publishes GitHub Release `X.Y.Z` (without `v`) with `main.js` and `manifest.json`. The generated `main.js` is not committed. A failed release can be retried after fixing its cause; published versions are not overwritten.
+5. The [Publish Linker release workflow](https://github.com/bratietokone/Linker4Obsidian/actions/workflows/release.yml) validates, builds, tests, attests and publishes GitHub Release `X.Y.Z` (without `v`) with `main.js`, `manifest.json` and `styles.css`. The generated `main.js` is not committed. A failed release can be retried after fixing its cause; published versions are not overwritten.
 
 **Do not publish directly from a test branch, automatically advance stages, or release solely on the basis of a passing CI run.** Local validation and a release decision are required.
 

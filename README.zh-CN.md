@@ -39,7 +39,7 @@ Linker 是适用于桌面版 [Obsidian](https://obsidian.md/) 的社区插件。
 
 要测试指定 GitHub 版本或开发分支构建：
 
-1. 从 [GitHub Releases](https://github.com/bratietokone/Linker4Obsidian/releases) 或对应分支的 CI 构建产物获取 `main.js` 和 `manifest.json`。**0.6.0 仅提供两个独立文件，不提供 ZIP 安装包**；部分旧版本提供 ZIP。
+1. 从 [GitHub Releases](https://github.com/bratietokone/Linker4Obsidian/releases) 或对应分支的 CI 构建产物获取 `main.js`、`manifest.json` 和 `styles.css`。**0.6.0 仅提供三个独立文件，不提供 ZIP 安装包**；部分旧版本提供 ZIP。
 2. 找到 **Obsidian 笔记库目录**（不是应用安装目录），在其中创建 `.obsidian/plugins/linker/`。
 3. 将两个文件放入对应目录：
 
@@ -49,7 +49,8 @@ Linker 是适用于桌面版 [Obsidian](https://obsidian.md/) 的社区插件。
        └── plugins/
            └── linker/
                ├── main.js
-               └── manifest.json
+               ├── manifest.json
+               └── styles.css
    ```
 
 4. 重启 Obsidian 或重新加载社区插件，并启用 **Linker**。
@@ -161,7 +162,7 @@ GitHub Actions 会执行相同的检查。
 2. 在**独立 Git 分支和 Pull Request** 中开发。执行 `npm ci`、`npm run validate`、`npm run typecheck`、`npm run lint`、`npm run build`、`npm test`。CI 还会检查构建是否可重现，并提供测试安装产物。
 3. 维护者**在自己的电脑上使用桌面版 Obsidian 进行本地测试**，必要时从源码自行构建，并检查链接、附件、YouTube 和设置的回归情况。发现问题先修复后复测。
 4. **只有获得明确的发布批准后**，才将 `manifest.json` 和 `package.json` 更新为商定的 `X.Y.Z` 版本，并同步更新各语言 CHANGELOG。将新版号提交到 `main` 会自动触发发布，因此批准前不得修改版本号。
-5. [Publish Linker release 工作流](https://github.com/bratietokone/Linker4Obsidian/actions/workflows/release.yml) 会执行校验、构建、测试、构建证明并发布 GitHub Release `X.Y.Z`（不加 `v`），附带 `main.js` 与 `manifest.json`。生成文件不提交 Git；已经发布的版本不会被覆盖。
+5. [Publish Linker release 工作流](https://github.com/bratietokone/Linker4Obsidian/actions/workflows/release.yml) 会执行校验、构建、测试、构建证明并发布 GitHub Release `X.Y.Z`（不加 `v`），附带 `main.js`、`manifest.json` 与 `styles.css`。生成文件不提交 Git；已经发布的版本不会被覆盖。
 
 **CI 成功不等于允许发布。** 测试分支不得直接发布；每个新阶段开始前都需重新讨论。
 

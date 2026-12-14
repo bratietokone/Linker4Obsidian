@@ -39,7 +39,7 @@ Esta es la forma recomendada de instalar y recibir actualizaciones en Windows, m
 
 Para instalar una versión específica de GitHub o una compilación de prueba:
 
-1. Obtén `main.js` y `manifest.json` desde [GitHub Releases](https://github.com/bratietokone/Linker4Obsidian/releases) o desde el artefacto de CI de la rama. La versión **0.6.0 incluye dos archivos separados, no un ZIP**; algunas versiones anteriores sí tienen ZIP.
+1. Obtén `main.js`, `manifest.json` y `styles.css` desde [GitHub Releases](https://github.com/bratietokone/Linker4Obsidian/releases) o desde el artefacto de CI de la rama. La versión **0.6.0 incluye tres archivos separados, no un ZIP**; algunas versiones anteriores sí tienen ZIP.
 2. Abre la **carpeta de la bóveda** (no la instalación de Obsidian) y crea `.obsidian/plugins/linker/`.
 3. Copia ambos archivos sin cambiar sus nombres:
 
@@ -49,7 +49,8 @@ Para instalar una versión específica de GitHub o una compilación de prueba:
        └── plugins/
            └── linker/
                ├── main.js
-               └── manifest.json
+               ├── manifest.json
+               └── styles.css
    ```
 
 4. Reinicia Obsidian o recarga los plugins de la comunidad y activa **Linker**.
@@ -161,7 +162,7 @@ GitHub Actions ejecuta las mismas comprobaciones.
 2. Desarrollar en **una rama y solicitud de cambios independientes**. Ejecutar `npm ci`, `npm run validate`, `npm run typecheck`, `npm run lint`, `npm run build` y `npm test`. CI comprueba también que la compilación sea reproducible y proporciona un artefacto de prueba.
 3. El responsable prueba **localmente en Obsidian de escritorio** el artefacto y, cuando corresponda, compila desde el código fuente. Comprueba enlaces, adjuntos, YouTube y ajustes. Las incidencias se corrigen antes de continuar.
 4. **Solo después de aprobar expresamente la publicación**, actualizar `manifest.json` y `package.json` a la versión `X.Y.Z` acordada y añadir el CHANGELOG traducido. Un cambio de versión del manifiesto en `main` desencadena la publicación automáticamente: no se modifica antes de la aprobación.
-5. El workflow [Publish Linker release](https://github.com/bratietokone/Linker4Obsidian/actions/workflows/release.yml) valida, compila, prueba, acredita y publica GitHub Release `X.Y.Z` (sin `v`) con `main.js` y `manifest.json`. El archivo generado no se confirma en Git. No se sobrescriben versiones ya publicadas.
+5. El workflow [Publish Linker release](https://github.com/bratietokone/Linker4Obsidian/actions/workflows/release.yml) valida, compila, prueba, acredita y publica GitHub Release `X.Y.Z` (sin `v`) con `main.js`, `manifest.json` y `styles.css`. El archivo generado no se confirma en Git. No se sobrescriben versiones ya publicadas.
 
 **Pasar CI no constituye una autorización para publicar.** No se publican ramas de prueba ni se comienza otra etapa sin la conversación correspondiente.
 

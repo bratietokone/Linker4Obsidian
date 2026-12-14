@@ -79,6 +79,7 @@ jobs:
           subject-path: |
             main.js
             manifest.json
+            styles.css
       - name: Publish verified release
         shell: bash
         env:
@@ -108,11 +109,11 @@ jobs:
 
           if [[ "$DRAFT" == "true" ]]; then
             echo "Resuming draft release $VERSION."
-            gh release upload "$VERSION" main.js manifest.json --clobber
+            gh release upload "$VERSION" main.js manifest.json styles.css --clobber
           else
             # Upload as draft first; publish only once all files are present.
             gh release create "$VERSION" \
-              main.js manifest.json \
+              main.js manifest.json styles.css \
               --target "$GITHUB_SHA" \
               --title "Linker $VERSION" \
               --notes-file release-notes.md \
@@ -120,7 +121,7 @@ jobs:
           fi
 
           ASSETS="$(gh release view "$VERSION" --json assets --jq '.assets[].name')"
-          for REQUIRED in main.js manifest.json; do
+          for REQUIRED in main.js manifest.json styles.css; do
             if ! grep -Fxq "$REQUIRED" <<< "$ASSETS"; then
               echo "::error::Missing release asset: $REQUIRED"
               exit 1

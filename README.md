@@ -177,11 +177,15 @@ GitHub Actions runs the same checks on pushes and pull requests. The plugin uses
 
 ## Proposed work (not available in 0.6.0)
 
-- **Compatibility and code hygiene:** address the remaining [Obsidian Community review warnings (Issue #9)](https://github.com/bratietokone/Linker4Obsidian/issues/9), with emphasis on external-path safety and support for Obsidian 1.8.7+.
-- **Attachment audit:** discuss a separate module for scanning vault attachments, reporting possibly unused files, previewing evidence and allowing exclusions. Initial design is **read-only**; it does not delete anything.
-- **Optional cleanup later:** only after its own design review and local tests, consider explicitly selected moves to trash. No automatic or permanent deletion is planned.
+Linker remains focused on creating, converting, formatting, analyzing and maintaining links.
 
-These are proposals, **not existing features or committed release dates**.
+- **Link Cleaner:** conservative removal of known tracking parameters and URL normalization.
+- **Link Formatting:** configurable domain-based rules for link titles and presentation.
+- **Attachment Audit:** read-only evidence of missing attachments and files without detected references, with exclusions and reports. Optional confirmed trash-only cleanup requires separate design and testing.
+- **External Link Maintenance:** on-demand availability checks and previewed repair of moved local file/folder links.
+- **Compatibility and code hygiene:** continue addressing [Obsidian Community review findings (Issue #9)](https://github.com/bratietokone/Linker4Obsidian/issues/9) without weakening safeguards or dropping compatibility without approval.
+
+See the [development roadmap](docs/ROADMAP.md). These are directions for future design, **not existing features, a fixed implementation order or release dates**.
 
 ## Feedback and license
 

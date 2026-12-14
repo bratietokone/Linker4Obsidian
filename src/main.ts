@@ -59,15 +59,25 @@ export default class LinkerPlugin extends Plugin {
     newNotes.register(this);
     this.refreshNewNoteSettings = () => newNotes.settingsChanged();
     this.conversionRibbon = this.addRibbonIcon('link', tr(this.settings, 'currentCommand'), () => {
-      conversion.convertActiveNote();
+      if (this.settings.showConversionRibbon) conversion.convertActiveNote();
     });
     this.conversionRibbon.classList.add('linker-conversion-ribbon');
-    this.conversionRibbon.toggleVisibility(this.settings.showConversionRibbon);
+    this.updateConversionRibbon();
+  }
+  private updateConversionRibbon(): void {
+    const ribbon = this.conversionRibbon;
+    if (!ribbon) return;
+    // The host ribbon can override the generic visibility helper with its
+    // own layout styles. Hide only our element and relinquish the override
+    // when enabled, rather than forcing a display mode on Obsidian.
+    if (!this.settings.showConversionRibbon) ribbon.style.setProperty('display', 'none', 'important');
+    else if (ribbon.style.getPropertyValue('display') === 'none' &&
+      ribbon.style.getPropertyPriority('display') === 'important') ribbon.style.removeProperty('display');
   }
   refreshExternalLinkViews(): void { this.refreshExternalLinks(); }
   async saveSettings(): Promise<void> {
     this.refreshNewNoteSettings();
-    this.conversionRibbon?.toggleVisibility(this.settings.showConversionRibbon);
+    this.updateConversionRibbon();
     await this.saveData(this.settings);
   }
 }

@@ -46,7 +46,7 @@ class Plugin {
   registerEvent(){}
   register(){}
   addCommand(c){commands[c.id]=c;}
-  addRibbonIcon(){return {classList:{add(){}},toggleVisibility(){}};}
+  addRibbonIcon(){return {classList:{add(){}},style:{setProperty(){},getPropertyValue(){return '';},getPropertyPriority(){return '';},removeProperty(){}}};}
 }
 const original = Module._load;
 Module._load = function(request,parent,isMain) {

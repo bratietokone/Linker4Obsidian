@@ -40,7 +40,7 @@ class MockPlugin {
   registerEvent() {}
   register() {}
   addCommand(command) { commands[command.id] = command; }
-  addRibbonIcon() { return {classList:{add(){}},toggleVisibility(){}}; }
+  addRibbonIcon() { return {classList:{add(){}},style:{setProperty(){},getPropertyValue(){return '';},getPropertyPriority(){return '';},removeProperty(){}}}; }
 }
 class MockMarkdownView {}
 class MockSettingTab {

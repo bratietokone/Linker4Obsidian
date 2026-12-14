@@ -83,10 +83,10 @@ describe('Linker: new notes and current-note ribbon', () => {
           if (!ribbon) throw new Error('Missing conversion ribbon');
           plugin.settings.showConversionRibbon=false;
           await plugin.saveSettings();
-          const hidden=getComputedStyle(ribbon).display==='none';
+          const hidden=getComputedStyle(ribbon).display==='none' && ribbon.getClientRects().length===0;
           plugin.settings.showConversionRibbon=true;
           await plugin.saveSettings();
-          const visible=getComputedStyle(ribbon).display!=='none';
+          const visible=getComputedStyle(ribbon).display!=='none' && ribbon.getClientRects().length>0;
           const open=async()=>{
             ribbon.click();
             await waitUntil({message:'Ribbon confirmation missing',predicate:()=>{

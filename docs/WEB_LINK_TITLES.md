@@ -147,3 +147,15 @@ Russian; the independent language setting was explained and accepted.
 - Mixed category selection, consent, cancellation, partial failure, and
   source/reading view behavior require CI and desktop acceptance. No release
   or merge yet.
+
+### Stage 5 desktop regression coverage
+
+The new isolated current-web-conversion E2E suite adds eight scenarios:
+category counts and selection cancellation (including disabled Continue),
+local-only selection, progress and cancellation during title retrieval,
+final preview cancellation, mixed source and reading-view apply with
+partial lookup failure, stale source snapshot rejection, and whole-vault
+conversion without web requests. Uses actual Obsidian modal controls and
+synthetic transport responses, never real external sites or the clipboard.
+CI at 9306dc2 passed before adding this suite. Desktop execution of the
+new suite and visual acceptance remain pending.

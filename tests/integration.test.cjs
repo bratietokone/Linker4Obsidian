@@ -9,6 +9,7 @@ let uiLanguage = 'ru';
 let storedData = null;
 let settingTab;
 let updateCallback;
+let ribbonRegistrations = 0;
 const renderedSettings = [];
 class MockControl {
   setValue(value) { this.value = value; return this; }
@@ -40,7 +41,7 @@ class MockPlugin {
   registerEvent() {}
   register() {}
   addCommand(command) { commands[command.id] = command; }
-  addRibbonIcon() { return {classList:{add(){}},style:{setProperty(){},getPropertyValue(){return '';},getPropertyPriority(){return '';},removeProperty(){}}}; }
+  addRibbonIcon() { ribbonRegistrations++; return {classList:{add(){}},style:{setProperty(){},getPropertyValue(){return '';},getPropertyPriority(){return '';},removeProperty(){}}}; }
 }
 class MockMarkdownView {}
 class MockSettingTab {
@@ -383,6 +384,24 @@ const app = {
       futureOption: {enabled: true}
     };
     assert.deepEqual(normalizeSettings(valid), valid);
+
+    // A disabled ribbon must not be registered while Obsidian is loading.
+    // Re-enabling it later registers exactly one item for this instance.
+    storedData = {...valid};
+    const hiddenInstance = new Linker();
+    hiddenInstance.app = app;
+    const registrationsBefore = ribbonRegistrations;
+    await hiddenInstance.onload();
+    assert.equal(ribbonRegistrations, registrationsBefore);
+    hiddenInstance.settings.showConversionRibbon = true;
+    await hiddenInstance.saveSettings();
+    assert.equal(ribbonRegistrations, registrationsBefore + 1);
+    hiddenInstance.settings.showConversionRibbon = false;
+    await hiddenInstance.saveSettings();
+    hiddenInstance.settings.showConversionRibbon = true;
+    await hiddenInstance.saveSettings();
+    assert.equal(ribbonRegistrations, registrationsBefore + 1);
+
     for (const language of ['auto','en','ru','es','zh-CN']) {
       assert.equal(normalizeSettings({language}).language, language);
     }

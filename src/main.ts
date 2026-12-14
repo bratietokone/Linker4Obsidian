@@ -18,6 +18,7 @@ export default class LinkerPlugin extends Plugin {
   private refreshExternalLinks: () => void = () => {};
   private refreshNewNoteSettings: () => void = () => {};
   private conversionRibbon?: HTMLElement;
+  private refreshConversionRibbon: () => void = () => {};
 
   async onload(): Promise<void> {
     const saved: unknown = await this.loadData();
@@ -58,13 +59,24 @@ export default class LinkerPlugin extends Plugin {
     const newNotes = new NewNoteController(this.app, () => this.settings, () => conversion.isBusy);
     newNotes.register(this);
     this.refreshNewNoteSettings = () => newNotes.settingsChanged();
-    this.conversionRibbon = this.addRibbonIcon('link', tr(this.settings, 'currentCommand'), () => {
-      if (this.settings.showConversionRibbon) conversion.convertActiveNote();
+    this.refreshConversionRibbon = () => this.updateConversionRibbon(conversion);
+    this.refreshConversionRibbon();
+    // Obsidian restores its ribbon layout during startup. Reconcile any
+    // setting changed before layout ready, and never register a disabled
+    // ribbon item in the first place.
+    let unloaded = false;
+    this.register(() => { unloaded = true; });
+    this.app.workspace.onLayoutReady(() => {
+      if (!unloaded) this.refreshConversionRibbon();
     });
-    this.conversionRibbon.classList.add('linker-conversion-ribbon');
-    this.updateConversionRibbon();
   }
-  private updateConversionRibbon(): void {
+  private updateConversionRibbon(conversion: ConversionController): void {
+    if (!this.conversionRibbon && this.settings.showConversionRibbon) {
+      this.conversionRibbon = this.addRibbonIcon('link', tr(this.settings, 'currentCommand'), () => {
+        if (this.settings.showConversionRibbon) conversion.convertActiveNote();
+      });
+      this.conversionRibbon.classList.add('linker-conversion-ribbon');
+    }
     const ribbon = this.conversionRibbon;
     if (!ribbon) return;
     // The host ribbon can override the generic visibility helper with its
@@ -77,7 +89,7 @@ export default class LinkerPlugin extends Plugin {
   refreshExternalLinkViews(): void { this.refreshExternalLinks(); }
   async saveSettings(): Promise<void> {
     this.refreshNewNoteSettings();
-    this.updateConversionRibbon();
+    this.refreshConversionRibbon();
     await this.saveData(this.settings);
   }
 }

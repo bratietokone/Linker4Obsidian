@@ -71,3 +71,24 @@ title extraction, user-visible workflows and desktop testing are pending.
 - No runtime wiring yet; service tests use synthetic responses and a mocked
   parser interface. Real HTML parser behavior and end-to-end editor flows
   still require dedicated desktop tests.
+
+## Stage 3 — opt-in editor paste coordination
+
+- Process only CodeMirror document transactions annotated input.paste in
+  the focused originating Markdown editor. Normal insertion is not delayed.
+  Preserve selection text as a label for one pasted URL, without fetching.
+- Map outstanding URL ranges through unrelated edits; invalidate on edits
+  intersecting the token, history navigation, changed file identity, disabled
+  setting or unload. Re-scan exact tokens and protected Markdown before
+  dispatching precise edits, preserving the original URL on failure.
+- Existing automatic Wiki/YouTube processing remains independent. Eligible
+  automatic YouTube embedding takes precedence; no title work on note import,
+  vault writes, manual typing, or already labeled links. Manual conversion
+  busy state prevents asynchronous title application during confirmation.
+- A three-worker editor queue validates jobs before submission to the shared
+  service. Disabling the toggle drops waiting jobs and ignores late replies;
+  already issued requestUrl calls cannot be aborted. History undo/redo never
+  initiates a request. Auto-title edits are separate undoable transactions.
+- Native paste behavior and editor lifetime need real desktop acceptance;
+  controlled E2E uses synthetic annotated transactions and fixture HTML, not
+  actual system clipboard contents or external network access.

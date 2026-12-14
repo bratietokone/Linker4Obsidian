@@ -81,6 +81,12 @@ export class LinkerSettingTab extends PluginSettingTab {
         this.plugin.settings.showConversionRibbon = value;
         await this.plugin.saveSettings();
       }));
+    new Setting(containerEl).setName(t('webTitlesHeading')).setHeading();
+    new Setting(containerEl).setName(t('automaticWebTitles')).setDesc(t('automaticWebTitlesDesc'))
+      .addToggle(toggle => toggle.setValue(this.plugin.settings.automaticWebTitles).onChange(async value => {
+        this.plugin.settings.automaticWebTitles = value;
+        await this.plugin.saveSettings();
+      }));
     // Group the two related options using native Obsidian settings,
     // without decorative text prefixes or custom styling.
     new Setting(containerEl).setName('YouTube').setHeading();

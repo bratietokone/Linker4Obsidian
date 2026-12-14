@@ -5,7 +5,7 @@
   "type": "commonjs",
   "scripts": {
     "build": "node scripts/build.cjs",
-    "test": "node tests/linker.test.cjs && node tests/integration.test.cjs && node tests/external-links.test.cjs && node tests/conversion.test.cjs && node tests/web-links.test.cjs && node tests/web-title-service.test.cjs",
+    "test": "node tests/linker.test.cjs && node tests/integration.test.cjs && node tests/external-links.test.cjs && node tests/conversion.test.cjs && node tests/web-links.test.cjs && node tests/web-title-service.test.cjs && node tests/web-title-paste.test.cjs",
     "typecheck": "tsc --noEmit --skipLibCheck -p tsconfig.json",
     "validate": "node scripts/validate-manifest.cjs",
     "lint": "eslint .",

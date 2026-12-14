@@ -126,4 +126,89 @@ describe('Linker: multi-link Live Preview visibility', () => {
     });
     expect(result).toEqual({failures:[],readingVisible:true,unchanged:true});
   });
+
+  it('restores clickable widgets when scrolling long notes and switching tabs', async () => {
+    const result=await evalInObsidian({
+      vaultPath:vault.path,
+      callback:async ({app,obsidianModule,lib:{waitUntil}})=>{
+        const plugin=app.plugins.plugins.linker;
+        const previous={...plugin.settings};
+        Object.assign(plugin.settings,{
+          externalEnabled:true,automaticWiki:false,automaticYouTube:false
+        });
+        const makeFixture=id=>{
+          const lines=[];
+          const groups=[];
+          for (let group=0;group<6;group++) {
+            const anchor=lines.length;
+            lines.push('Section '+id+' '+group,'');
+            const links=[];
+            for (let i=0;i<4;i++) {
+              const label='Fixture '+id+' '+group+' '+i;
+              const path='/tmp/linker-scroll/'+id+'-'+group+'-'+i+'.txt';
+              const target=i%2===0?'external:'+path:'file://'+path;
+              links.push({target,label,line:lines.length});
+              lines.push(i%2===0?'[['+target+'|'+label+']]':'['+label+'](<'+target+'>)');
+            }
+            groups.push({anchor,links});
+            for(let line=0;line<100;line++) lines.push('Ordinary fixture text '+group+' '+line);
+            lines.push('');
+          }
+          return {source:lines.join('\n'),groups};
+        };
+        const fixtures=[];
+        const leaves=[];
+        let checkpoints=0;
+        const failures=[];
+        try {
+          for (const id of ['a','b']) {
+            const fixture=makeFixture(id);
+            const file=await app.vault.create('e2e-link-scroll-'+id+'.md',fixture.source);
+            fixtures.push({...fixture,file});
+            const leaf=app.workspace.getLeaf('tab');
+            leaves.push(leaf);
+            await leaf.openFile(file);
+            const view=leaf.view;
+            if (!(view instanceof obsidianModule.MarkdownView)) throw new Error('Missing fixture editor');
+            await view.setState({...view.getState(),file:file.path,mode:'source',source:false},{history:false});
+          }
+          for (const [tab,group] of [[0,0],[0,5],[0,2],[1,4],[1,0],[0,5],[1,5],[0,0],[0,3],[1,2],[1,0],[0,0]]) {
+            const leaf=leaves[tab], fixture=fixtures[tab], section=fixture.groups[group];
+            app.workspace.setActiveLeaf(leaf,{focus:true});
+            const view=leaf.view;
+            const editor=view.editor;
+            const cm=editor.cm;
+            const pos={line:section.anchor,ch:3};
+            editor.setCursor(pos);
+            editor.scrollIntoView({from:pos,to:pos},true);
+            editor.focus();
+            // The CM viewport must cover the link lines before inspecting
+            // widgets; offscreen DOM is intentionally virtualized.
+            const first=editor.posToOffset({line:section.links[0].line,ch:0});
+            const last=editor.posToOffset({line:section.links.at(-1).line,ch:0});
+            await waitUntil({message:'Fixture group outside editor viewport',predicate:()=>
+              cm.viewport.from<=first && cm.viewport.to>last});
+            await new Promise(resolve=>setTimeout(resolve,150));
+            const content=view.containerEl.querySelector('.cm-content');
+            const actual=[...(content?.querySelectorAll('[role="link"]')??[])].map(el=>({
+              target:el.getAttribute('title'),label:el.innerText,
+              visible:el.getClientRects().length>0 && el.getBoundingClientRect().width>0
+            }));
+            const missing=section.links.filter(link=>!actual.some(el=>
+              el.target===link.target&&el.label===link.label&&el.visible));
+            if(missing.length||editor.getValue()!==fixture.source) {
+              failures.push({tab,group,missing,actual,documentUnchanged:editor.getValue()===fixture.source});
+            }
+            checkpoints++;
+          }
+          return {checkpoints,failures};
+        } finally {
+          Object.assign(plugin.settings,previous);
+          plugin.refreshExternalLinkViews();
+          for(const leaf of leaves) leaf.detach();
+        }
+      }
+    });
+    expect(result).toEqual({checkpoints:12,failures:[]});
+  });
 });

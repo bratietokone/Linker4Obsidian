@@ -92,3 +92,32 @@ title extraction, user-visible workflows and desktop testing are pending.
 - Native paste behavior and editor lifetime need real desktop acceptance;
   controlled E2E uses synthetic annotated transactions and fixture HTML, not
   actual system clipboard contents or external network access.
+
+### Stage 3 acceptance
+
+The operator ran the full isolated Fedora desktop suite at commit 543b0ee:
+9/9 files, 36/36 tests passed (19.44 s). The new synthetic-response E2E
+exercised the actual HTML parser and asynchronous editor range mapping.
+The operator subsequently reported that the separate manual test vault
+checks with real websites and clipboard insertion worked. No detailed
+per-case log was supplied; this records the aggregate report, not a
+measured result for each site or proof of network isolation.
+
+## Stage 4 — explicit single-link actions
+
+- Fetch title for a plain URL/autolink under the editor cursor or within a
+  single selection. Refresh title for a supported existing inline Markdown
+  link, bypassing cached success (an already outstanding request may be shared).
+- Commands work with automatic paste disabled. Optional context-menu entries
+  default on and show only the applicable action. Checking availability or
+  opening the menu never starts a request. No new request implementation.
+- Refresh replaces only the label text; preserves the exact destination and
+  supported quoted Markdown title attribute. Images, references, Wiki-links,
+  protected Markdown, ambiguous syntax and rejected lookup hosts are excluded.
+- A conservative full-note snapshot and originating single source editor
+  identity guard explicit actions; intervening edits, history changes,
+  file switches, renames, multiple views and unload invalidate results.
+  Automatic paste retains its independent finer-grained range tracking.
+- Current-note ribbon expansion remains pending. New CI cases and controlled
+  desktop E2E cover command and menu availability, request freshness, label
+  replacement and stale results. Real context-menu UI needs manual validation.

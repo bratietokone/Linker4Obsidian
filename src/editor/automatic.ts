@@ -5,6 +5,7 @@ import { transformText } from '../conversion/transform';
 import { youtubeEmbed } from '../youtube/embed';
 import type { Span } from './changes';
 import type { WebTitlePasteController } from '../web-links/paste';
+import type { ManualWebTitleController } from '../web-links/manual';
 
 /** Owns automatic conversion listeners and per-editor reentrancy guards.
  * Listener lifetime is managed by the host plugin.
@@ -13,12 +14,14 @@ export class AutomaticConversionController {
   private applying = new WeakSet<EditorView>();
 
   constructor(private app: App, private getSettings: () => LinkerSettings,
-    private isManualApplying: () => boolean, private webPaste?: WebTitlePasteController) {}
+    private isManualApplying: () => boolean, private webPaste?: WebTitlePasteController,
+    private webManual?: ManualWebTitleController) {}
 
   private get settings(): LinkerSettings { return this.getSettings(); }
 
   register(plugin: Plugin): void {
     plugin.registerEditorExtension(EditorView.updateListener.of((update: ViewUpdate) => {
+      this.webManual?.onUpdate(update);
       this.webPaste?.onUpdate(update);
       const autoYouTube = this.settings.automaticYouTube && this.settings.pasteYouTube;
       if (this.isManualApplying() || !update.docChanged || !(this.settings.automaticWiki || autoYouTube) ||

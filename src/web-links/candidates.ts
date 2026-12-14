@@ -7,6 +7,11 @@ export interface WebLinkCandidate extends Span {
   url: string;
 }
 
+export interface LabeledWebLink extends WebLinkCandidate {
+  labelFrom: number;
+  labelTo: number;
+}
+
 /** Lexical URL validation only. The transport must separately enforce its
  * network policy for every connection and redirect. Never fetch here. */
 export function parseWebUrl(value: string): URL | null {
@@ -25,7 +30,17 @@ function balancedEnd(line: string, start: number, open: string, close: string): 
     if (line[i] === open) depth++;
     else if (line[i] === close && --depth === 0) return i + 1;
   }
-  return line.length;
+  return -1;
+}
+
+function labeledDestination(raw: string): string | null {
+  // Support inline destinations with optional quoted Markdown titles.
+  // Ambiguous or escaped destinations are left unchanged.
+  const value = raw.trim();
+  const match = value.startsWith('<')
+    ? /^<([^<>]+)>(?:[ \t]+(?:"[^"]*"|'[^']*'))?$/.exec(value)
+    : /^(\S+?)(?:[ \t]+(?:"[^"]*"|'[^']*'))?$/.exec(value);
+  return match && parseWebUrl(match[1]) ? match[1] : null;
 }
 
 function trimProsePunctuation(value: string): string {
@@ -55,8 +70,8 @@ function covered(candidate: Span, touched?: Touched): boolean {
 /** Conservative plain URL / autolink discovery, not a CommonMark parser.
  * Skip bracketed syntax, inline destinations, comments, code and metadata.
  * Ambiguous constructs are left for explicit editing, not guessed. */
-export function collectWebLinks(text: string, touched?: Touched): WebLinkCandidate[] {
-  const result: WebLinkCandidate[] = [];
+function scanWebLinks(text: string, touched?: Touched, labeled = false): (WebLinkCandidate | LabeledWebLink)[] {
+  const result: (WebLinkCandidate | LabeledWebLink)[] = [];
   const token = /https?:\/\/[^\s<>"'\\\x60\[\]{}|]+/iy;
   let htmlBlock = false;
   for (const { line, from, masked, block, hasComment } of scanMarkdownDocument(text)) {
@@ -75,11 +90,30 @@ export function collectWebLinks(text: string, touched?: Touched): WebLinkCandida
       const char = masked[i];
       if (char === '\\') { i += 2; continue; }
       if (char === '[') {
-        i = balancedEnd(masked, i, '[', ']');
+        const start = i;
+        const labelEnd = balancedEnd(masked, i, '[', ']');
+        if (labelEnd < 0) break;
+        i = labelEnd;
         let next = i;
         while (next < masked.length && /[ \t]/.test(masked[next])) next++;
-        if (masked[next] === '(') i = balancedEnd(masked, next, '(', ')');
-        else if (masked[next] === '[') i = balancedEnd(masked, next, '[', ']');
+        if (masked[next] === '(') {
+          const end = balancedEnd(masked, next, '(', ')');
+          if (end < 0) break;
+          i = end;
+          if (labeled && next === labelEnd && labelEnd > start + 2 &&
+              masked[start - 1] !== '!' && masked[start + 1] !== '[' &&
+              masked.slice(start, end) === line.slice(start, end)) {
+            const url = labeledDestination(line.slice(next + 1, end - 1));
+            const candidate = url && { from: from + start, to: from + end,
+              source: line.slice(start, end), url, labelFrom: from + start + 1,
+              labelTo: from + labelEnd - 1 };
+            if (candidate && covered(candidate, touched)) result.push(candidate);
+          }
+        } else if (masked[next] === '[') {
+          const end = balancedEnd(masked, next, '[', ']');
+          if (end < 0) break;
+          i = end;
+        }
         continue;
       }
       const angle = char === '<';
@@ -110,4 +144,14 @@ export function collectWebLinks(text: string, touched?: Touched): WebLinkCandida
     }
   }
   return result;
+}
+
+export function collectWebLinks(text: string, touched?: Touched): WebLinkCandidate[] {
+  return scanWebLinks(text, touched);
+}
+
+/** Explicit refresh only: automatic paste and note conversion never
+ * overwrite labels that already exist. */
+export function collectLabeledWebLinks(text: string): LabeledWebLink[] {
+  return scanWebLinks(text, undefined, true).filter((link): link is LabeledWebLink => 'labelFrom' in link);
 }

@@ -13,12 +13,33 @@ function load(name) {
   isolated._compile(result.outputFiles[0].text, 'web-links-' + name + '.cjs');
   return isolated.exports;
 }
-const { collectWebLinks, parseWebUrl } = load('candidates');
-const { formatWebLink, normalizeWebTitle } = load('format');
+const { collectWebLinks, collectLabeledWebLinks, parseWebUrl } = load('candidates');
+const { formatWebLink, formatWebLabel, normalizeWebTitle } = load('format');
 const urls = (text, touched) => collectWebLinks(text, touched).map(link => link.url);
 const a = 'https://example.com/a';
 const b = 'https://example.org/b';
 const cases = [
+  () => {
+    const text='😀 [custom](<'+a+'> "description") '+b;
+    const [link]=collectLabeledWebLinks(text);
+    assert.equal(link.url,a);assert.equal(text.slice(link.from,link.to),'[custom](<'+a+'> "description")');
+    assert.equal(text.slice(link.labelFrom,link.labelTo),'custom');
+    assert.deepEqual(urls(text),[b]);
+  },
+  () => {
+    const text='[escaped \\] label](https://example.com/a(b))';
+    const [link]=collectLabeledWebLinks(text);
+    assert.equal(link.url,'https://example.com/a(b)');
+    assert.equal(text.slice(link.labelFrom,link.labelTo),'escaped \\] label');
+  },
+  () => {
+    const text='![]('+a+') ![image]('+a+') [['+a+']] [wiki][ref] [local](file:///tmp/x)';
+    assert.deepEqual(collectLabeledWebLinks(text),[]);
+  },
+  () => assert.deepEqual(collectLabeledWebLinks('~~~\n[code]('+a+')\n~~~\n%% [comment]('+a+') %%'),[]),
+  () => assert.deepEqual(collectLabeledWebLinks('[broken](https://example.com/a(b)'),[]),
+  () => assert.deepEqual(collectLabeledWebLinks('[label](https://example.com/a "unterminated)'),[]),
+  () => assert.equal(formatWebLabel(' Title [x] '),'Title \\[x\\]'),
   () => assert.deepEqual(urls(a), [a]),
   () => assert.deepEqual(urls('Intro: ' + a + '\n- ' + b), [a,b]),
   () => assert.deepEqual(urls('See (' + a + '), then ' + b + '.'), [a,b]),

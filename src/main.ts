@@ -13,6 +13,7 @@ import { NewNoteController } from './conversion/new-notes';
 import { createWebTitleService } from './web-links/transport';
 import type { WebTitleService } from './web-links/service';
 import { WebTitlePasteController } from './web-links/paste';
+import { ManualWebTitleController } from './web-links/manual';
 import { localeFromLanguage, type TranslationKey } from './locales';
 import { resolvedLocale, tr } from './locales/translate';
 
@@ -59,9 +60,12 @@ export default class LinkerPlugin extends Plugin {
 
     const titles = this.webTitleService = createWebTitleService();
     const webPaste = new WebTitlePasteController(this.app, () => this.settings, titles, () => conversion.isBusy);
+    const webManual = new ManualWebTitleController(this.app, () => this.settings, titles, () => conversion.isBusy);
+    webManual.register(this);
     this.refreshWebTitleSettings = () => webPaste.settingsChanged();
-    this.register(() => { webPaste.dispose(); titles.dispose(); });
-    const automatic = new AutomaticConversionController(this.app, () => this.settings, () => conversion.isApplying, webPaste);
+    this.register(() => { webPaste.dispose(); webManual.dispose(); titles.dispose(); });
+    const automatic = new AutomaticConversionController(this.app, () => this.settings,
+      () => conversion.isApplying || webManual.isApplying, webPaste, webManual);
     automatic.register(this);
 
     conversion.registerCommands(this);

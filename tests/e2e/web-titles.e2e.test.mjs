@@ -47,3 +47,55 @@ describe('Linker: web titles on paste (synthetic HTML, no network)',()=>{
     expect(result).toEqual({immediately:a+'\n'+b,content:'Intro\n[Alpha \\& Beta]('+a+')\n[Fallback \\& title]('+b+')',calls:[a,b]});
   });
 });
+
+describe('Linker: manual web title actions (fixture responses)',()=>{
+  const vault=getTemporaryVault();
+  it('fetches and refreshes a title independently of automatic paste and exposes the correct menu action',async()=>{
+    const result=await evalInObsidian({vaultPath:vault.path,callback:async({app,obsidianModule,lib:{waitUntil}})=>{
+      const plugin=app.plugins.plugins.linker;
+      const previous={...plugin.settings,rules:{...plugin.settings.rules}};
+      const service=plugin.webTitleService, originalRequest=service.request;
+      const url='https://example.com/linker-manual-title-fixture';
+      const calls=[];
+      service.request=async value=>{
+        calls.push(value);
+        const html=calls.length===1?'<title>First title</title>':'<title>Updated &amp; title</title>';
+        return {status:200,headers:{'content-type':'text/html'},text:html,arrayBuffer:new TextEncoder().encode(html).buffer};
+      };
+      let file,leaf;
+      try{
+        Object.assign(plugin.settings,{language:'en',automaticWebTitles:false,webTitleContextMenu:true,automaticWiki:false,automaticYouTube:false});
+        await plugin.saveSettings();
+        file=await app.vault.create('e2e-manual-web-title.md',url);
+        leaf=app.workspace.getLeaf('tab');await leaf.openFile(file);
+        const view=leaf.view;
+        if(!(view instanceof obsidianModule.MarkdownView))throw Error('Missing fixture editor');
+        await view.setState({...view.getState(),file:file.path,mode:'source'},{history:false});
+        app.workspace.setActiveLeaf(leaf,{focus:true});view.editor.focus();view.editor.setCursor({line:0,ch:4});
+        const menu=()=>{
+          const items=[];
+          app.workspace.trigger('editor-menu',{addItem(fn){const item={setTitle(t){this.title=t;return this},setIcon(){return this},onClick(f){this.click=f;return this}};fn(item);items.push(item)},addSeparator(){}},view.editor,view);
+          return items.filter(item=>item.title==='Fetch web link title'||item.title==='Refresh web link title');
+        };
+        const beforeMenu=menu().map(item=>item.title);
+        const invoked=app.commands.executeCommandById('linker:fetch-web-title');
+        const first='[First title]('+url+')';
+        await waitUntil({message:'Manual fetch missing',predicate:()=>view.editor.getValue()===first});
+        view.editor.setCursor({line:0,ch:4});
+        const refreshMenu=menu().map(item=>item.title);
+        plugin.settings.webTitleContextMenu=false;await plugin.saveSettings();
+        const disabledMenu=menu().map(item=>item.title);
+        const refreshed=app.commands.executeCommandById('linker:refresh-web-title');
+        const expected='[Updated \\& title]('+url+')';
+        await waitUntil({message:'Manual refresh missing',predicate:()=>view.editor.getValue()===expected});
+        return {invoked,refreshed,beforeMenu,refreshMenu,disabledMenu,content:view.editor.getValue(),calls};
+      }finally{
+        service.request=originalRequest;Object.assign(plugin.settings,previous);await plugin.saveSettings();
+        if(leaf)leaf.detach();if(file&&app.vault.getAbstractFileByPath(file.path)===file)await app.vault.delete(file);
+      }
+    }});
+    const url='https://example.com/linker-manual-title-fixture';
+    expect(result).toEqual({invoked:true,refreshed:true,beforeMenu:['Fetch web link title'],refreshMenu:['Refresh web link title'],
+      disabledMenu:[],content:'[Updated \\& title]('+url+')',calls:[url,url]});
+  });
+});

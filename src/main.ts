@@ -9,12 +9,16 @@ import { transformText, inInlineCode } from './conversion/transform';
 import { youtubeEmbed } from './youtube/embed';
 import { ConversionController } from './conversion/controller';
 import { AutomaticConversionController } from './editor/automatic';
+import { NewNoteController } from './conversion/new-notes';
 import { localeFromLanguage, type TranslationKey } from './locales';
 import { resolvedLocale, tr } from './locales/translate';
 
 export default class LinkerPlugin extends Plugin {
   settings: LinkerSettings = normalizeSettings(null);
   private refreshExternalLinks: () => void = () => {};
+  private refreshNewNoteSettings: () => void = () => {};
+  private conversionRibbon?: HTMLElement;
+  private refreshConversionRibbon: () => void = () => {};
 
   async onload(): Promise<void> {
     const saved: unknown = await this.loadData();
@@ -52,9 +56,42 @@ export default class LinkerPlugin extends Plugin {
     automatic.register(this);
 
     conversion.registerCommands(this);
+    const newNotes = new NewNoteController(this.app, () => this.settings, () => conversion.isBusy);
+    newNotes.register(this);
+    this.refreshNewNoteSettings = () => newNotes.settingsChanged();
+    this.refreshConversionRibbon = () => this.updateConversionRibbon(conversion);
+    this.refreshConversionRibbon();
+    // Obsidian restores its ribbon layout during startup. Reconcile any
+    // setting changed before layout ready, and never register a disabled
+    // ribbon item in the first place.
+    let unloaded = false;
+    this.register(() => { unloaded = true; });
+    this.app.workspace.onLayoutReady(() => {
+      if (!unloaded) this.refreshConversionRibbon();
+    });
+  }
+  private updateConversionRibbon(conversion: ConversionController): void {
+    if (!this.conversionRibbon && this.settings.showConversionRibbon) {
+      this.conversionRibbon = this.addRibbonIcon('link', tr(this.settings, 'currentCommand'), () => {
+        if (this.settings.showConversionRibbon) conversion.convertActiveNote();
+      });
+      this.conversionRibbon.classList.add('linker-conversion-ribbon');
+    }
+    const ribbon = this.conversionRibbon;
+    if (!ribbon) return;
+    // The host ribbon can override the generic visibility helper with its
+    // own layout styles. Hide only our element and relinquish the override
+    // when enabled, rather than forcing a display mode on Obsidian.
+    if (!this.settings.showConversionRibbon) ribbon.style.setProperty('display', 'none', 'important');
+    else if (ribbon.style.getPropertyValue('display') === 'none' &&
+      ribbon.style.getPropertyPriority('display') === 'important') ribbon.style.removeProperty('display');
   }
   refreshExternalLinkViews(): void { this.refreshExternalLinks(); }
-  async saveSettings(): Promise<void> { await this.saveData(this.settings); }
+  async saveSettings(): Promise<void> {
+    this.refreshNewNoteSettings();
+    this.refreshConversionRibbon();
+    await this.saveData(this.settings);
+  }
 }
 
 /** Pure helpers exposed for automated regression tests. */

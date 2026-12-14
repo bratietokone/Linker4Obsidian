@@ -52,6 +52,53 @@ describe('Linker lifecycle and Obsidian keyboard UI', () => {
     });
   });
 
+  it('does not register a disabled ribbon after reloading the plugin', async () => {
+    const result = await run(async ({ app }) => {
+      const original = app.plugins.plugins.linker;
+      const previous = original.settings.showConversionRibbon;
+      const selector = '.linker-conversion-ribbon';
+      const count = () => document.querySelectorAll(selector).length;
+      const visible = () => [...document.querySelectorAll(selector)].filter(el =>
+        getComputedStyle(el).display !== 'none' && el.getClientRects().length > 0).length;
+      try {
+        original.settings.showConversionRibbon = false;
+        await original.saveSettings();
+        await app.plugins.disablePlugin('linker');
+        await app.plugins.enablePlugin('linker');
+        const restored = app.plugins.plugins.linker;
+        const disabled = {setting:restored.settings.showConversionRibbon, count:count(), visible:visible()};
+        const command = Boolean(app.commands.commands['linker:convert-current-note']);
+        restored.settings.showConversionRibbon = true;
+        await restored.saveSettings();
+        const enabled = {count:count(), visible:visible()};
+        restored.settings.showConversionRibbon = false;
+        await restored.saveSettings();
+        const hidden = visible();
+        restored.settings.showConversionRibbon = true;
+        await restored.saveSettings();
+        const reenabled = {count:count(), visible:visible()};
+        await app.plugins.disablePlugin('linker');
+        await app.plugins.enablePlugin('linker');
+        const reloaded = {setting:app.plugins.plugins.linker.settings.showConversionRibbon,
+          count:count(), visible:visible()};
+        return {disabled,command,enabled,hidden,reenabled,reloaded};
+      } finally {
+        if (!app.plugins.plugins.linker) await app.plugins.enablePlugin('linker');
+        const plugin = app.plugins.plugins.linker;
+        plugin.settings.showConversionRibbon = previous;
+        await plugin.saveSettings();
+      }
+    });
+    expect(result).toEqual({
+      disabled:{setting:false,count:0,visible:0},
+      command:true,
+      enabled:{count:1,visible:1},
+      hidden:0,
+      reenabled:{count:1,visible:1},
+      reloaded:{setting:true,count:1,visible:1}
+    });
+  });
+
   it('opens and dismisses Obsidian command palette using the real Mod+P shortcut', async () => {
     const result = await run(async ({ app, obsidianModule, lib: { pressKey, waitUntil } }) => {
       const file = await app.vault.create('e2e-command-palette.md', 'Palette shortcut');

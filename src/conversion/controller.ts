@@ -1,4 +1,4 @@
-import { App, Editor, MarkdownView, Notice, Plugin, TFile } from 'obsidian';
+import { App, Editor, MarkdownView, Notice, Plugin, TFile, type MarkdownFileInfo } from 'obsidian';
 import type { LinkerSettings } from '../settings/model';
 import { tr } from '../locales/translate';
 import { transformText, type TransformResult } from './transform';
@@ -13,6 +13,7 @@ export class ConversionController {
 
   private get settings(): LinkerSettings { return this.getSettings(); }
   get isApplying(): boolean { return this.manualApplying; }
+  get isBusy(): boolean { return this.conversionBusy; }
 
   private conversionBusy = false;
   private manualApplying = false;
@@ -57,43 +58,80 @@ export class ConversionController {
     finally { this.manualApplying = false; }
   }
 
+  /** Ribbon and command palette share the same confirmation and stale-plan checks. */
+  convertActiveNote(): void {
+    const view = this.app.workspace.getActiveViewOfType(MarkdownView);
+    if (!view?.file) { new Notice(tr(this.settings, 'noCurrentNote')); return; }
+    void this.previewCurrent(view.getMode() === 'source' ? view.editor : null, view);
+  }
+
+  private isOnlyReadingView(file: TFile, view: MarkdownFileInfo): boolean {
+    if (!(view instanceof MarkdownView) || view.getMode() !== 'preview') return false;
+    const matching = this.app.workspace.getLeavesOfType('markdown').filter(leaf =>
+      leaf.view instanceof MarkdownView && leaf.view.file === file);
+    return matching.length === 1 && matching[0].view === view;
+  }
+
+  private async previewCurrent(editor: Editor | null, view: MarkdownFileInfo): Promise<void> {
+    const file = view.file;
+    if (!file) return;
+    const release = this.beginConversion();
+    if (!release) return;
+    try {
+      const key = this.conversionKey();
+      const path = file.path;
+      if (!editor && !this.isOnlyReadingView(file, view)) {
+        release(); new Notice(tr(this.settings, 'conversionStale')); return;
+      }
+      const before = editor ? editor.getValue() : await this.app.vault.read(file);
+      if (file.path !== path || view.file !== file || key !== this.conversionKey() ||
+        (!editor && !this.isOnlyReadingView(file, view))) {
+        release(); new Notice(tr(this.settings, 'conversionStale')); return;
+      }
+      const preview = transformText(before, path, this.app, this.settings);
+      if (!preview.changes) { release(); new Notice(tr(this.settings, 'noChanges')); return; }
+      const plan = createPlan(path, before, preview);
+      new ConfirmModal(this.app, tr(this.settings, 'currentTitle'),
+        tr(this.settings, 'currentDescription', { count: preview.changes }),
+        diffExamples(before, preview.text, this.settings), this.settings, async () => {
+          try {
+            if (view.file !== file || !this.planIsCurrent(file, plan, key))
+              throw new StaleConversionError();
+            const transform = (text: string) => transformText(text, path, this.app, this.settings);
+            if (editor) {
+              const editors = this.editorsFor(file);
+              if (editors.length !== 1 || editors[0] !== editor ||
+                (view instanceof MarkdownView && view.getMode() !== 'source'))
+                throw new StaleConversionError();
+              const output = checkedResult(plan, editor.getValue(), transform);
+              if (output === null) throw new StaleConversionError();
+              this.applyEditor(editor, output);
+            } else {
+              await this.app.vault.process(file, data => {
+                if (!this.planIsCurrent(file, plan, key) || !this.isOnlyReadingView(file, view))
+                  throw new StaleConversionError();
+                const output = checkedOutput(plan, data, transform);
+                if (output === null) throw new StaleConversionError();
+                return output;
+              });
+            }
+            new Notice(tr(this.settings, 'applied', { count: plan.changes }));
+          } catch (error) {
+            if (error instanceof StaleConversionError) new Notice(tr(this.settings, 'conversionStale'));
+            else { console.error('Linker: conversion failed', error); new Notice(tr(this.settings, 'modalError')); }
+          } finally { release(); }
+        }, release).open();
+    } catch (error) {
+      release();
+      console.error('Linker: preview failed', error);
+      new Notice(tr(this.settings, 'modalError'));
+    }
+  }
+
   registerCommands(plugin: Plugin): void {
     plugin.addCommand({
       id: 'convert-current-note', name: tr(this.settings, 'currentCommand'),
-      editorCallback: (editor: Editor, view) => {
-        const file = view.file;
-        if (!file) return;
-        const release = this.beginConversion();
-        if (!release) return;
-        try {
-          const key = this.conversionKey();
-          const before = editor.getValue();
-          const preview = transformText(before, file.path, this.app, this.settings);
-          if (!preview.changes) { release(); new Notice(tr(this.settings, 'noChanges')); return; }
-          const plan = createPlan(file.path, before, preview);
-          new ConfirmModal(this.app, tr(this.settings, 'currentTitle'),
-            tr(this.settings, 'currentDescription', { count: preview.changes }),
-            diffExamples(before, preview.text, this.settings), this.settings, async () => {
-              try {
-                const editors = this.editorsFor(file);
-                if (view.file !== file || !this.planIsCurrent(file, plan, key) ||
-                  editors.length !== 1 || editors[0] !== editor) {
-                  new Notice(tr(this.settings, 'conversionStale')); return;
-                }
-                const current = editor.getValue();
-                const output = checkedResult(plan, current,
-                  text => transformText(text, plan.path, this.app, this.settings));
-                if (output === null) { new Notice(tr(this.settings, 'conversionStale')); return; }
-                this.applyEditor(editor, output);
-                new Notice(tr(this.settings, 'applied', { count: plan.changes }));
-              } finally { release(); }
-            }, release).open();
-        } catch (error) {
-          release();
-          console.error('Linker: preview failed', error);
-          new Notice(tr(this.settings, 'modalError'));
-        }
-      }
+      editorCallback: (editor: Editor, view) => { void this.previewCurrent(editor, view); }
     });
 
     plugin.addCommand({

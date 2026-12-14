@@ -71,6 +71,16 @@ export class LinkerSettingTab extends PluginSettingTab {
         this.plugin.settings.automaticWiki = value;
         await this.plugin.saveSettings();
       }));
+    new Setting(containerEl).setName(t('processNewNotes')).setDesc(t('processNewNotesDesc'))
+      .addToggle(toggle => toggle.setValue(this.plugin.settings.processNewNotes).onChange(async value => {
+        this.plugin.settings.processNewNotes = value;
+        await this.plugin.saveSettings();
+      }));
+    new Setting(containerEl).setName(t('showConversionRibbon')).setDesc(t('showConversionRibbonDesc'))
+      .addToggle(toggle => toggle.setValue(this.plugin.settings.showConversionRibbon).onChange(async value => {
+        this.plugin.settings.showConversionRibbon = value;
+        await this.plugin.saveSettings();
+      }));
     // Group the two related options using native Obsidian settings,
     // without decorative text prefixes or custom styling.
     new Setting(containerEl).setName('YouTube').setHeading();

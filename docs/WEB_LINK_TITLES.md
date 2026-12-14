@@ -23,11 +23,12 @@
 ## Boundaries and safety
 
 Separate candidate discovery/formatting, title extraction, transport, editor
-async coordination and manual conversion integration. No third-party title
-service, authentication cookies, credentials, scripts, or persistent URL cache.
+async coordination and manual conversion integration. No third-party title service, explicitly supplied authentication cookies or
+credentials, script execution, or persistent URL cache.
 Use original URL as destination. Failed/empty titles leave source unchanged.
-Before enabling requests, enforce time, redirects, response bytes, bounded
-concurrency/cache and destination policy (including DNS/redirect checks).
+Use Obsidian's native requestUrl API. Bound caller waiting, concurrent
+requests, parsed bytes and cache; the API does not expose hard network
+cancellation, streaming byte limits or per-redirect/DNS connection checks.
 No vault writes from network callbacks without validating file identity,
 document/ranges and settings; do not overwrite intervening edits or undo.
 
@@ -44,3 +45,29 @@ conservative, not full CommonMark: ambiguous URL punctuation, bracketed
 syntax, raw HTML and unsupported URI syntax may be skipped. Expand coverage
 with real editor cases before enabling the feature. Transport policy,
 title extraction, user-visible workflows and desktop testing are pending.
+
+## Stage 2 — native request service
+
+- Use Obsidian `requestUrl` with GET, HTML Accept header and explicit status
+  handling; no additional HTTP libraries or title service. Use native inert
+  HTML template parsing and extract only text. Remote DOM nodes are never
+  attached to the live document. HTML title, Open Graph, then Twitter title.
+- 10-second wait per started request, maximum 3 actual outstanding requests,
+  2 MiB maximum response parsed, 256 successful titles in memory for 30 minutes,
+  no automatic retries. Duplicate URLs share a request; fragments are omitted
+  from the fetch/cache key, not the eventual Markdown destination. Explicit
+  refresh bypasses cache. If all occupied slots time out, queued requests
+  fail quietly rather than accumulating indefinitely. Late results are ignored.
+- The 10-second wait does NOT abort the underlying request; occupied slots
+  remain occupied until completion. The 2 MiB limit is checked after the
+  response is received; it does NOT limit downloaded bytes. API-managed
+  redirect behavior, DNS resolution and ambient network state are not under
+  Linker's control. No guarantee against a public-looking hostname resolving
+  or redirecting to a private address. Block literal IPs (including public
+  IPs), single-label hosts, common local suffixes and URL userinfo before any
+  request. This is intentionally conservative lexical screening, not SSRF
+  isolation. HTTP(S) links rejected for lookup remain untouched. Only explicit
+  user actions and opt-in paste may initiate network requests in later stages.
+- No runtime wiring yet; service tests use synthetic responses and a mocked
+  parser interface. Real HTML parser behavior and end-to-end editor flows
+  still require dedicated desktop tests.

@@ -143,3 +143,9 @@ optimization or refactoring required. Merge requires explicit approval.
 - Additional long-note scrolling/tab-switch coverage checks actual visible
   Linker widgets and unchanged source across 12 checkpoints in two notes.
   Extended desktop suite and manual visual verification remain pending.
+
+- Revision 37ad503: CI 49241441328 passed; complete ordinary desktop
+  suite passed on the isolated Fedora VM (7/7 suites, 31/31 cases in
+  15.59 s), including the two visibility regression scenarios and all
+  12 long-note/tab checkpoints. Runtime is unchanged from ab3d019.
+  Manual visual acceptance of the original report remains pending.

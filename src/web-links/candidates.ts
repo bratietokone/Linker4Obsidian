@@ -72,7 +72,7 @@ function covered(candidate: Span, touched?: Touched): boolean {
  * Ambiguous constructs are left for explicit editing, not guessed. */
 function scanWebLinks(text: string, touched?: Touched, labeled = false): (WebLinkCandidate | LabeledWebLink)[] {
   const result: (WebLinkCandidate | LabeledWebLink)[] = [];
-  const token = /https?:\/\/[^\s<>"'\\\x60\[\]{}|]+/iy;
+  const token = /https?:\/\/[^\s<>"'\\\x60[\]{}|]+/iy;
   let htmlBlock = false;
   for (const { line, from, masked, block, hasComment } of scanMarkdownDocument(text)) {
     if (htmlBlock) {
@@ -136,7 +136,7 @@ function scanWebLinks(text: string, touched?: Touched, labeled = false): (WebLin
       if (!match) { i++; continue; }
       i = token.lastIndex;
       // A token cut short by an unsupported URI character is ambiguous.
-      if (i < masked.length && /[\[\]{}|\\]/.test(masked[i])) continue;
+      if (i < masked.length && /[[\]{}|\\]/.test(masked[i])) continue;
       const url = trimProsePunctuation(match[0]);
       if (!parseWebUrl(url) || line.slice(start, start + url.length) !== url) continue;
       const candidate = { from: from + start, to: from + start + url.length, source: url, url };

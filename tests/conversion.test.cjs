@@ -25,15 +25,19 @@ class Editor {
 class Modal {
   constructor() {
     this.buttons = {};
-    this.contentEl = {modal:this,empty(){},createEl(){return this;}};
+    this.toggles = {};
+    this.contentEl = {modal:this,empty(){},createEl(){return this;},setText(){}};
   }
   open() { modal=this; this.onOpen(); }
   close() { this.onClose(); }
 }
 class Setting {
   constructor(el) { this.el=el; }
+  setName(name){this.name=name;return this;}
+  setDesc(){return this;}
+  addToggle(fn){const control={setValue(){return this},onChange:f=>{this.el.modal.toggles[this.name]=f;return control}};fn(control);return this;}
   addButton(fn) {
-    const button={label:'',setButtonText(text){this.label=text;return this;},setCta(){return this;},
+    const button={label:'',setButtonText(text){this.label=text;return this;},setCta(){return this;},setDisabled(){return this;},
       onClick:callback=>{this.el.modal.buttons[button.label]=callback;return button;}};
     fn(button);return this;
   }
@@ -139,5 +143,26 @@ const reset=()=>{modal=null;leaves=[];files=[];contents=new Map();writes=[];noti
   reset();f=file('a.md','[[a.png]]');readError=true;await entire();
   assert.match(notices.at(-1),/conversion failed/);readError=false;await entire();await apply();
   assert.deepEqual(writes,['a.md']);
+  // Current-note web titles share the original preview lock and write guard.
+  reset();plugin.settings.currentNoteWebTitles=true;plugin.settings.automaticYouTube=false;
+  const url='https://example.com/current-note-fixture';
+  const original=plugin.webTitleService.getTitle.bind(plugin.webTitleService);
+  const titleCalls=[];plugin.webTitleService.getTitle=async value=>{titleCalls.push(value);return 'Page'};
+  const tick=()=>new Promise(resolve=>setImmediate(resolve));
+  f=file('mixed.md','disk');v=open(f,'[[a.png]]\n'+url);
+  current(v);assert.deepEqual(titleCalls,[]);assert.ok(modal.buttons['Prepare preview']);
+  cancel();await tick();assert.deepEqual(titleCalls,[]);assert.equal(v.editor.transactions.length,0);
+  current(v);modal.toggles['Wiki links and attachments (1)'](false);modal.buttons['Prepare preview']();await tick();
+  assert.deepEqual(titleCalls,[url]);assert.equal(v.editor.text,'[[a.png]]\n'+url);
+  await apply();assert.equal(v.editor.text,'[[a.png]]\n[Page]('+url+')');assert.equal(v.editor.transactions.length,1);
+  reset();f=file('mixed.md','disk');v=open(f,'[[a.png]]\n'+url);
+  current(v);modal.toggles['Web page titles (1)'](false);modal.buttons['Prepare preview']();await tick();
+  await apply();assert.equal(v.editor.text,'![[a.png]]\n'+url);assert.equal(titleCalls.length,1);
+  reset();f=file('mixed.md','disk');v=open(f,url);
+  current(v);modal.buttons['Prepare preview']();await tick();v.editor.text+=' changed';await apply();
+  assert.equal(v.editor.text,url+' changed');assert.match(notices.at(-1),/Run preview again/);
+  reset();f=file('mixed.md',url);await entire();assert.equal(titleCalls.length,2);
+  assert.match(notices.at(-1),/no changes needed/);
+  plugin.webTitleService.getTitle=original;plugin.settings.currentNoteWebTitles=false;plugin.settings.automaticYouTube=true;
   console.log('Confirmed conversion, stale-plan rejection, editor transactions and vault race checks passed.');
 })().catch(err=>{console.error(err);process.exitCode=1;});

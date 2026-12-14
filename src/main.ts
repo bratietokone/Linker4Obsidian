@@ -10,6 +10,10 @@ import { youtubeEmbed } from './youtube/embed';
 import { ConversionController } from './conversion/controller';
 import { AutomaticConversionController } from './editor/automatic';
 import { NewNoteController } from './conversion/new-notes';
+import { createWebTitleService } from './web-links/transport';
+import type { WebTitleService } from './web-links/service';
+import { WebTitlePasteController } from './web-links/paste';
+import { ManualWebTitleController } from './web-links/manual';
 import { localeFromLanguage, type TranslationKey } from './locales';
 import { resolvedLocale, tr } from './locales/translate';
 
@@ -19,11 +23,14 @@ export default class LinkerPlugin extends Plugin {
   private refreshNewNoteSettings: () => void = () => {};
   private conversionRibbon?: HTMLElement;
   private refreshConversionRibbon: () => void = () => {};
+  private refreshWebTitleSettings: () => void = () => {};
+  private webTitleService?: WebTitleService;
 
   async onload(): Promise<void> {
     const saved: unknown = await this.loadData();
     this.settings = normalizeSettings(saved);
-    const conversion = new ConversionController(this.app, () => this.settings);
+    const titles = this.webTitleService = createWebTitleService();
+    const conversion = new ConversionController(this.app, () => this.settings, titles);
     this.addSettingTab(new LinkerSettingTab(this.app, this));
     const externalTranslate = (key: string, params: Record<string, string | number> = {}) =>
       tr(this.settings, key as TranslationKey, params);
@@ -52,7 +59,13 @@ export default class LinkerPlugin extends Plugin {
       }
     });
 
-    const automatic = new AutomaticConversionController(this.app, () => this.settings, () => conversion.isApplying);
+    const webPaste = new WebTitlePasteController(this.app, () => this.settings, titles, () => conversion.isBusy);
+    const webManual = new ManualWebTitleController(this.app, () => this.settings, titles, () => conversion.isBusy);
+    webManual.register(this);
+    this.refreshWebTitleSettings = () => webPaste.settingsChanged();
+    this.register(() => { conversion.dispose(); webPaste.dispose(); webManual.dispose(); titles.dispose(); });
+    const automatic = new AutomaticConversionController(this.app, () => this.settings,
+      () => conversion.isApplying || webManual.isApplying, webPaste, webManual);
     automatic.register(this);
 
     conversion.registerCommands(this);
@@ -89,6 +102,7 @@ export default class LinkerPlugin extends Plugin {
   refreshExternalLinkViews(): void { this.refreshExternalLinks(); }
   async saveSettings(): Promise<void> {
     this.refreshNewNoteSettings();
+    this.refreshWebTitleSettings();
     this.refreshConversionRibbon();
     await this.saveData(this.settings);
   }

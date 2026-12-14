@@ -4,6 +4,12 @@
 
 Principales cambios de Linker4Obsidian.
 
+## Sin publicar — títulos de páginas web
+
+- Obtención opcional de títulos al pegar URL, comandos manuales de obtención y actualización y acciones configurables en el menú contextual.
+- Selección de categorías, progreso y vista previa confirmada en la conversión de la nota actual. La conversión de toda la bóveda y la importación automática no solicitan títulos.
+- Solicitudes nativas limitadas, caché en memoria, protección contra cambios obsoletos, cuatro idiomas y pruebas de regresión de escritorio.
+
 ## [0.5.1] - 2026-10-23
 
 - Se corrigió el fallo del análisis de código de Obsidian Community provocado por una regla ESLint al revisar el controlador de eventos DOM.

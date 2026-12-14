@@ -93,6 +93,9 @@ const app = {
   assert.equal(typeof mockEvents['editor-paste'], 'function');
   assert.equal(typeof commands['convert-current-note'].editorCallback, 'function');
   assert.equal(typeof commands['convert-entire-vault'].callback, 'function');
+  assert.equal(typeof commands['fetch-web-title'].editorCheckCallback, 'function');
+  assert.equal(typeof commands['refresh-web-title'].editorCheckCallback, 'function');
+  assert.equal(typeof mockEvents['editor-menu'], 'function');
   assert.equal(typeof commands['insert-external-file-link'].editorCallback, 'function');
   assert.equal(typeof commands['insert-external-folder-link'].editorCallback, 'function');
   assert.equal(plugin.settings.language, 'auto');
@@ -360,7 +363,7 @@ const app = {
     const { normalizeSettings, transformText } = require('../main.js').__test;
     const expectedDefaults = {
       language: 'auto', externalEnabled: true, externalFormat: 'markdown',
-      externalOpenMode: 'open', automaticWiki: true, processNewNotes:false, showConversionRibbon:true, automaticYouTube: true,
+      externalOpenMode: 'open', automaticWiki: true, automaticWebTitles:false, currentNoteWebTitles:false, webTitleContextMenu:true, processNewNotes:false, showConversionRibbon:true, automaticYouTube: true,
       pasteYouTube: true,
       rules: {markdown:'link',image:'embed',pdf:'embed',video:'embed',audio:'embed',other:'link'},
       additionalEmbedExtensions: '', additionalLinkExtensions: ''
@@ -378,7 +381,7 @@ const app = {
 
     const valid = {
       language: 'zh-CN', externalEnabled: false, externalFormat: 'wiki',
-      externalOpenMode: 'reveal', automaticWiki: false, processNewNotes:true, showConversionRibbon:false, automaticYouTube: false,
+      externalOpenMode: 'reveal', automaticWiki: false, automaticWebTitles:true, currentNoteWebTitles:true, webTitleContextMenu:false, processNewNotes:true, showConversionRibbon:false, automaticYouTube: false,
       pasteYouTube: true, rules: {markdown:'embed',image:'link',pdf:'link',video:'link',audio:'link',other:'embed'},
       additionalEmbedExtensions: '.epub, tif', additionalLinkExtensions: 'PDF; zip',
       futureOption: {enabled: true}
@@ -405,7 +408,7 @@ const app = {
     for (const language of ['auto','en','ru','es','zh-CN']) {
       assert.equal(normalizeSettings({language}).language, language);
     }
-    for (const key of ['externalEnabled','automaticWiki','automaticYouTube','pasteYouTube','processNewNotes','showConversionRibbon']) {
+    for (const key of ['externalEnabled','automaticWiki','automaticYouTube','pasteYouTube','processNewNotes','showConversionRibbon','automaticWebTitles','webTitleContextMenu','currentNoteWebTitles']) {
       for (const value of [false,true]) assert.equal(normalizeSettings({[key]:value})[key],value);
       for (const value of [null,0,1,'false',{},[]]) {
         assert.equal(normalizeSettings({[key]:value})[key],expectedDefaults[key]);

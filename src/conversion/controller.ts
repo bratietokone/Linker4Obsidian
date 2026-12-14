@@ -3,13 +3,20 @@ import type { LinkerSettings } from '../settings/model';
 import { tr } from '../locales/translate';
 import { transformText, type TransformResult } from './transform';
 import { ConfirmModal, diffExamples } from './confirmation';
+import { CurrentWebModal } from './current-web-modal';
+import { currentOptions, selectedCurrentResult, type CurrentSelection, type CurrentTitleProvider } from './current-web-plan';
 import { createPlan, checkedOutput, checkedResult, StaleConversionError, type ConversionPlan } from './plan';
 
 /** Owns manual conversion commands, preview locks and confirmed writes.
  * The settings getter always reads the live plugin settings.
  */
 export class ConversionController {
-  constructor(private app: App, private getSettings: () => LinkerSettings) {}
+  constructor(private app: App, private getSettings: () => LinkerSettings,
+    private titles?: CurrentTitleProvider) {}
+
+  private disposed = false;
+  private webModal?: CurrentWebModal;
+  dispose(): void { this.disposed = true; this.webModal?.close(); }
 
   private get settings(): LinkerSettings { return this.getSettings(); }
   get isApplying(): boolean { return this.manualApplying; }
@@ -35,6 +42,7 @@ export class ConversionController {
   }
 
   private beginConversion(): (() => void) | null {
+    if (this.disposed) return null;
     if (this.conversionBusy) { new Notice(tr(this.settings, 'conversionBusy')); return null; }
     this.conversionBusy = true;
     let released = false;
@@ -44,7 +52,7 @@ export class ConversionController {
   }
 
   private planIsCurrent(file: TFile, plan: ConversionPlan, key: string): boolean {
-    return this.conversionKey() === key && file.path === plan.path &&
+    return !this.disposed && this.conversionKey() === key && file.path === plan.path &&
       this.app.vault.getAbstractFileByPath(plan.path) === file;
   }
 
@@ -88,16 +96,48 @@ export class ConversionController {
         (!editor && !this.isOnlyReadingView(file, view))) {
         release(); new Notice(tr(this.settings, 'conversionStale')); return;
       }
-      const preview = transformText(before, path, this.app, this.settings);
-      if (!preview.changes) { release(); new Notice(tr(this.settings, 'noChanges')); return; }
+      const webEnabled = this.settings.currentNoteWebTitles;
+      const isCurrent = () => !this.disposed && file.path === path && view.file === file &&
+        this.app.vault.getAbstractFileByPath(path) === file && this.conversionKey() === key &&
+        this.settings.currentNoteWebTitles === webEnabled &&
+        (editor ? this.editorsFor(file).length === 1 && this.editorsFor(file)[0] === editor &&
+          (!(view instanceof MarkdownView) || view.getMode() === 'source') && editor.getValue() === before
+          : this.isOnlyReadingView(file, view));
+      let selection: CurrentSelection | undefined;
+      if (webEnabled && this.titles) {
+        const options = currentOptions(before, path, this.app, this.settings);
+        if (options.links.length) {
+          if (!isCurrent()) throw new StaleConversionError();
+          const modal = new CurrentWebModal(this.app, this.settings, options, this.titles, isCurrent);
+          this.webModal = modal;
+          const chosen = await modal.choose();
+          this.webModal = undefined;
+          if (!chosen || this.disposed) { release(); return; }
+          if (!isCurrent() || (!editor && await this.app.vault.read(file) !== before) || !isCurrent())
+            throw new StaleConversionError();
+          selection = chosen;
+        }
+      }
+      const transform = (text: string) => selection
+        ? selectedCurrentResult(text, path, this.app, this.settings, selection)
+        : transformText(text, path, this.app, this.settings);
+      const preview = transform(before);
+      const failed = selection?.failed ?? 0;
+      if (!preview.changes) {
+        release();
+        new Notice(tr(this.settings, failed ? 'currentTitlesFailed' : 'noChanges', { count: failed }));
+        return;
+      }
       const plan = createPlan(path, before, preview);
+      const description = tr(this.settings, 'currentDescription', { count: preview.changes }) +
+        (failed ? ' ' + tr(this.settings, 'currentTitlesFailed', { count: failed }) : '');
       new ConfirmModal(this.app, tr(this.settings, 'currentTitle'),
-        tr(this.settings, 'currentDescription', { count: preview.changes }),
+        description,
         diffExamples(before, preview.text, this.settings), this.settings, async () => {
           try {
-            if (view.file !== file || !this.planIsCurrent(file, plan, key))
+            if (view.file !== file || !this.planIsCurrent(file, plan, key) ||
+                this.settings.currentNoteWebTitles !== webEnabled)
               throw new StaleConversionError();
-            const transform = (text: string) => transformText(text, path, this.app, this.settings);
             if (editor) {
               const editors = this.editorsFor(file);
               if (editors.length !== 1 || editors[0] !== editor ||
@@ -108,7 +148,8 @@ export class ConversionController {
               this.applyEditor(editor, output);
             } else {
               await this.app.vault.process(file, data => {
-                if (!this.planIsCurrent(file, plan, key) || !this.isOnlyReadingView(file, view))
+                if (!this.planIsCurrent(file, plan, key) || !this.isOnlyReadingView(file, view) ||
+                    this.settings.currentNoteWebTitles !== webEnabled)
                   throw new StaleConversionError();
                 const output = checkedOutput(plan, data, transform);
                 if (output === null) throw new StaleConversionError();
@@ -123,8 +164,8 @@ export class ConversionController {
         }, release).open();
     } catch (error) {
       release();
-      console.error('Linker: preview failed', error);
-      new Notice(tr(this.settings, 'modalError'));
+      if (error instanceof StaleConversionError) new Notice(tr(this.settings, 'conversionStale'));
+      else { console.error('Linker: preview failed', error); new Notice(tr(this.settings, 'modalError')); }
     }
   }
 

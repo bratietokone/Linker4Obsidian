@@ -11,6 +11,9 @@ export interface LinkerSettings {
   externalFormat: ExternalFormat;
   externalOpenMode: ExternalOpenMode;
   automaticWiki: boolean;
+  automaticWebTitles: boolean;
+  currentNoteWebTitles: boolean;
+  webTitleContextMenu: boolean;
   processNewNotes: boolean;
   showConversionRibbon: boolean;
   automaticYouTube: boolean;
@@ -26,6 +29,9 @@ const DEFAULT_SETTINGS: LinkerSettings = {
   externalFormat: 'markdown',
   externalOpenMode: 'open',
   automaticWiki: true,
+  automaticWebTitles: false,
+  currentNoteWebTitles: false,
+  webTitleContextMenu: true,
   processNewNotes: false,
   showConversionRibbon: true,
   automaticYouTube: true,
@@ -77,6 +83,9 @@ export function normalizeSettings(value: unknown): LinkerSettings {
     externalFormat: choice(own(saved, 'externalFormat'), ['markdown', 'wiki'], defaults.externalFormat),
     externalOpenMode: choice(own(saved, 'externalOpenMode'), ['open', 'reveal'], defaults.externalOpenMode),
     automaticWiki: booleanOr(own(saved, 'automaticWiki'), defaults.automaticWiki),
+    automaticWebTitles: booleanOr(own(saved, 'automaticWebTitles'), defaults.automaticWebTitles),
+    currentNoteWebTitles: booleanOr(own(saved, 'currentNoteWebTitles'), defaults.currentNoteWebTitles),
+    webTitleContextMenu: booleanOr(own(saved, 'webTitleContextMenu'), defaults.webTitleContextMenu),
     processNewNotes: booleanOr(own(saved, 'processNewNotes'), defaults.processNewNotes),
     showConversionRibbon: booleanOr(own(saved, 'showConversionRibbon'), defaults.showConversionRibbon),
     automaticYouTube: booleanOr(own(saved, 'automaticYouTube'), defaults.automaticYouTube),

@@ -11,6 +11,8 @@ export interface LinkerSettings {
   externalFormat: ExternalFormat;
   externalOpenMode: ExternalOpenMode;
   automaticWiki: boolean;
+  processNewNotes: boolean;
+  showConversionRibbon: boolean;
   automaticYouTube: boolean;
   pasteYouTube: boolean;
   rules: Rules;
@@ -24,6 +26,8 @@ const DEFAULT_SETTINGS: LinkerSettings = {
   externalFormat: 'markdown',
   externalOpenMode: 'open',
   automaticWiki: true,
+  processNewNotes: false,
+  showConversionRibbon: true,
   automaticYouTube: true,
   // Keep existing data.json keys: automaticYouTube = master switch,
   // pasteYouTube = automatic handling (paste and typing).
@@ -73,6 +77,8 @@ export function normalizeSettings(value: unknown): LinkerSettings {
     externalFormat: choice(own(saved, 'externalFormat'), ['markdown', 'wiki'], defaults.externalFormat),
     externalOpenMode: choice(own(saved, 'externalOpenMode'), ['open', 'reveal'], defaults.externalOpenMode),
     automaticWiki: booleanOr(own(saved, 'automaticWiki'), defaults.automaticWiki),
+    processNewNotes: booleanOr(own(saved, 'processNewNotes'), defaults.processNewNotes),
+    showConversionRibbon: booleanOr(own(saved, 'showConversionRibbon'), defaults.showConversionRibbon),
     automaticYouTube: booleanOr(own(saved, 'automaticYouTube'), defaults.automaticYouTube),
     pasteYouTube: booleanOr(own(saved, 'pasteYouTube'), defaults.pasteYouTube),
     rules: {

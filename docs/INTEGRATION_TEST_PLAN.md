@@ -195,3 +195,10 @@ bump or merge authorization implied.
   spaces and Cyrillic paths, and a long note. Visual acceptance is complete;
   separate native opening of every fixture link was not reported. The runtime
   is unchanged from the fully tested ab3d019 revision.
+
+## New-note processing and current-note ribbon (Issue #15)
+
+- Opt-in processing of newly created Markdown files after layout ready; no historical scan, no previous-content cache. Only pending new files respond to modify events during a 750 ms quiet window, bounded by 5 seconds. Existing-note changes require explicit conversion.
+- Serial processing uses `vault.process`, skips open notes and active manual conversion, rechecks identity/settings at write time, and avoids no-op writes. Rename/delete/disable/unload discard pending work. Late appends and skipped files can be processed with the ribbon.
+- Ribbon enabled by default; uses shared confirmation and stale-plan checks; reading view uses atomic disk processing only when uniquely open. Automatic YouTube processing respects both existing automatic switches. No Telegram Sync dependency.
+- Desktop and unit validation pending; real Telegram Sync manual verification remains necessary.

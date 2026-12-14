@@ -9,12 +9,15 @@ import { transformText, inInlineCode } from './conversion/transform';
 import { youtubeEmbed } from './youtube/embed';
 import { ConversionController } from './conversion/controller';
 import { AutomaticConversionController } from './editor/automatic';
+import { NewNoteController } from './conversion/new-notes';
 import { localeFromLanguage, type TranslationKey } from './locales';
 import { resolvedLocale, tr } from './locales/translate';
 
 export default class LinkerPlugin extends Plugin {
   settings: LinkerSettings = normalizeSettings(null);
   private refreshExternalLinks: () => void = () => {};
+  private refreshNewNoteSettings: () => void = () => {};
+  private conversionRibbon?: HTMLElement;
 
   async onload(): Promise<void> {
     const saved: unknown = await this.loadData();
@@ -52,9 +55,21 @@ export default class LinkerPlugin extends Plugin {
     automatic.register(this);
 
     conversion.registerCommands(this);
+    const newNotes = new NewNoteController(this.app, () => this.settings, () => conversion.isBusy);
+    newNotes.register(this);
+    this.refreshNewNoteSettings = () => newNotes.settingsChanged();
+    this.conversionRibbon = this.addRibbonIcon('link', tr(this.settings, 'currentCommand'), () => {
+      conversion.convertActiveNote();
+    });
+    this.conversionRibbon.classList.add('linker-conversion-ribbon');
+    this.conversionRibbon.toggleVisibility(this.settings.showConversionRibbon);
   }
   refreshExternalLinkViews(): void { this.refreshExternalLinks(); }
-  async saveSettings(): Promise<void> { await this.saveData(this.settings); }
+  async saveSettings(): Promise<void> {
+    this.refreshNewNoteSettings();
+    this.conversionRibbon?.toggleVisibility(this.settings.showConversionRibbon);
+    await this.saveData(this.settings);
+  }
 }
 
 /** Pure helpers exposed for automated regression tests. */

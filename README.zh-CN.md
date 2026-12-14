@@ -4,7 +4,7 @@
 
 Linker 是适用于桌面版 [Obsidian](https://obsidian.md/) 的社区插件。它让 Markdown 笔记保持为普通 Wiki 链接，同时根据规则自动嵌入受支持的附件；还可以将单独的 YouTube 视频网址转换为嵌入式播放器。
 
-**版本：** 0.5.1 · **状态：** 已收录于 Obsidian 社区插件目录 · **要求：** Windows、macOS、Linux 桌面版 Obsidian 1.8.7 或更新版本。
+**版本：** 0.6.0 · **状态：** 已收录于 Obsidian 社区插件目录 · **要求：** Windows、macOS、Linux 桌面版 Obsidian 1.8.7 或更新版本。
 
 ## 功能
 
@@ -13,7 +13,9 @@ Linker 是适用于桌面版 [Obsidian](https://obsidian.md/) 的社区插件。
 - 将单独的 YouTube 视频网址（包括 Shorts 和 `/live/`）转换为 `![](URL)`。
 - 批量转换当前笔记或整个库中的已有链接前，会先预览并要求确认。
 - 界面支持自动（跟随 Obsidian）、English、Русский、Español 和简体中文。
-- 无需账号或额外服务。开发版本的网页标题网络请求详见下文。
+- 可选的新建 Markdown 笔记处理，包括导入工具的初始写入；侧边栏按钮打开当前笔记转换预览。
+- 可选的粘贴 URL 标题获取、单独获取与刷新命令，以及当前笔记预览中的标题获取。
+- 无需账号或额外服务。网页标题网络请求详见下文。
 
 - **外部文件与文件夹：** 创建 Markdown `file:///` 或 Wiki `[[external:...]]` 链接，无需将文件复制进笔记库。
 
@@ -37,7 +39,7 @@ Linker 是适用于桌面版 [Obsidian](https://obsidian.md/) 的社区插件。
 
 要测试指定 GitHub 版本或开发分支构建：
 
-1. 从 [GitHub Releases](https://github.com/bratietokone/Linker4Obsidian/releases) 或对应分支的 CI 构建产物获取 `main.js` 和 `manifest.json`。**0.5.1 仅提供两个独立文件，不提供 ZIP 安装包**；部分旧版本提供 ZIP。
+1. 从 [GitHub Releases](https://github.com/bratietokone/Linker4Obsidian/releases) 或对应分支的 CI 构建产物获取 `main.js` 和 `manifest.json`。**0.6.0 仅提供两个独立文件，不提供 ZIP 安装包**；部分旧版本提供 ZIP。
 2. 找到 **Obsidian 笔记库目录**（不是应用安装目录），在其中创建 `.obsidian/plugins/linker/`。
 3. 将两个文件放入对应目录：
 
@@ -110,11 +112,13 @@ Linker 是适用于桌面版 [Obsidian](https://obsidian.md/) 的社区插件。
 - **YouTube：** 在合适的单独一行粘贴视频网址即可嵌入播放器。
 - **已有笔记：** 使用命令面板（`Ctrl+P` / `Cmd+P`），先预览，再转换当前笔记或整个库中的链接。
 
+侧边栏按钮与当前笔记转换命令使用相同的预览流程。可选的新笔记处理将本地转换规则应用于新建 Markdown 文件及导入工具的初始写入；已有笔记和后续更新需手动处理。此流程不会获取网页标题。
+
 插件不会撤销用户主动创建的嵌入内容，会跳过代码块、行内代码、YAML 前置元数据及包含 HTML 注释的行。**批量转换前请备份笔记库。**
 
 **YouTube 设置：**主开关 **启用 YouTube 嵌入** 控制是否允许转换，包括通过 `Ctrl+P` / `Cmd+P` 调用的预览转换命令。下级选项 **粘贴和输入时自动嵌入** 仅控制编辑器内的即时转换。关闭此项后，新粘贴或输入的 YouTube 链接不会自动变化，但仍可手动运行转换命令。关闭主开关则两种方式均被禁用。已有设置会保留。
 
-## 网页标题（开发版本，尚未在 0.5.1 发布）
+## 网页标题
 
 在 **设置 → Linker → 网页标题** 中可独立配置以下选项：
 
@@ -125,6 +129,8 @@ Linker 是适用于桌面版 [Obsidian](https://obsidian.md/) 的社区插件。
 **网络与隐私：** 获取标题时通过 Obsidian 向目标 URL 发送 GET 请求（包含路径和查询参数，不包含片段），不使用第三方标题服务。不希望访问相应站点时，请勿请求敏感或带签名的 URL。无遥测数据收集或持久缓存；成功获取的标题在内存中缓存最多 30 分钟。失败时保留原始链接。启动、全库转换、自动导入和同步不会获取标题。排除 IP 字面量及明显的本地主机名，但 DNS 和重定向由 Obsidian 处理，无法保证私有网络隔离。原生 API 无法取消已提交的请求或预先限制下载大小；插件仅解析不超过 2 MiB 的响应，每个服务实例最多三个并发请求，每个已开始的请求最多等待十秒。[技术细节](docs/WEB_LINK_TITLES.md)。
 
 ## 限制
+
+- 验收测试在 Fedora 桌面版 Obsidian 上完成；0.6.0 尚未在 Windows、macOS 和最低支持版本上单独复测。
 
 - 外部路径必须为绝对路径，因设备而异；Flatpak 等沙箱环境可能限制访问。
 - 仅支持 **桌面版 Obsidian**。
@@ -149,7 +155,7 @@ GitHub Actions 会执行相同的检查。
 
 ## 开发与发布审批流程
 
-**当前稳定版本为 0.5.1。** 规划中的功能不代表已经发布。
+**当前稳定版本为 0.6.0。** 规划中的功能不代表已经发布。
 
 1. **每个开发阶段开始前均需详细讨论**范围、风险、验收标准及回归测试方案。
 2. 在**独立 Git 分支和 Pull Request** 中开发。执行 `npm ci`、`npm run validate`、`npm run typecheck`、`npm run lint`、`npm run build`、`npm test`。CI 还会检查构建是否可重现，并提供测试安装产物。
@@ -159,7 +165,7 @@ GitHub Actions 会执行相同的检查。
 
 **CI 成功不等于允许发布。** 测试分支不得直接发布；每个新阶段开始前都需重新讨论。
 
-## 后续设想（0.5.1 尚未实现）
+## 后续设想（0.6.0 尚未实现）
 
 - **兼容性与代码质量：** 处理 [Obsidian Community 审查警告（Issue #9）](https://github.com/bratietokone/Linker4Obsidian/issues/9)，同时保持外部路径安全和 Obsidian 1.8.7+ 兼容性。
 - **附件审计：** 设计独立的扫描和报告模块，识别可能未被引用的附件，提供预览与排除规则。初始版本**只读，不删除文件**。

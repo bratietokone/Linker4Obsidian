@@ -4,7 +4,7 @@
 
 A desktop [Obsidian](https://obsidian.md/) community plugin that automatically embeds supported attachments while keeping Markdown notes as ordinary Wiki-links. It can also turn standalone YouTube video URLs into embedded players.
 
-**Version:** 0.5.1 · **Status:** Available in Obsidian Community Plugins · **Requirements:** Obsidian 1.8.7 or newer (desktop: Windows, macOS, Linux).
+**Version:** 0.6.0 · **Status:** Available in Obsidian Community Plugins · **Requirements:** Obsidian 1.8.7 or newer (desktop: Windows, macOS, Linux).
 
 ## Features
 
@@ -13,7 +13,9 @@ A desktop [Obsidian](https://obsidian.md/) community plugin that automatically e
 - YouTube links (`youtube.com`, `youtu.be`, Shorts, `/live/`) are converted to `![](URL)` when pasted in a suitable location or processed by the conversion command.
 - Review changes before converting links in the current note or the entire vault.
 - User interface language: **Automatic (Obsidian language)**, **English**, **Русский**, **Español**, or **简体中文**. Settings, dialogs, and messages use the selected language; commands pick up a new language after reloading the plugin.
-- No account or additional runtime service is needed. Web-title requests in development builds are described below.
+- Optional processing of newly created Markdown notes, including initial importer writes, and a ribbon button for current-note conversion.
+- Optional web page title retrieval on paste, individual fetch and refresh commands, and title retrieval in the current-note preview.
+- No account or additional runtime service is needed. Web-title network requests are described below.
 
 - **External files and folders:** create Markdown `file:///` or Wiki `[[external:...]]` links to items outside the vault and open them using your OS. No attachments are copied.
 
@@ -37,7 +39,7 @@ This is the recommended way to install and receive published updates on Windows,
 
 For a specific GitHub release or an unreleased test build:
 
-1. Get the tested `main.js` and `manifest.json` from [GitHub Releases](https://github.com/bratietokone/Linker4Obsidian/releases) or from the CI artifact for your development branch. Release **0.5.1 has two individual assets, not an installation ZIP**. Older releases may include ZIPs.
+1. Get the tested `main.js` and `manifest.json` from [GitHub Releases](https://github.com/bratietokone/Linker4Obsidian/releases) or from the CI artifact for your development branch. Release **0.6.0 has two individual assets, not an installation ZIP**. Older releases may include ZIPs.
 2. Find the folder of your **Obsidian vault** (not the Obsidian application). Create `.obsidian/plugins/linker/` inside it.
 3. Place `main.js` and `manifest.json` in that folder:
 
@@ -116,13 +118,15 @@ Click links in Reading View or Live Preview to open a file in its default OS app
 - **New links:** Enter a Wiki-link or select a file with Obsidian's built-in `[[` suggestions. The plugin normalizes new links to the configured format.
 - **Files dragged or pasted into a note:** When Obsidian creates a Wiki-link, the plugin applies its file rules. Obsidian handles copying attachments into the vault; the plugin does not manage file copying.
 - **YouTube:** Paste a video URL onto a suitable line. Links within ordinary paragraphs aren't converted automatically to avoid disrupting your text.
-- **Existing notes:** Open the command palette (`Ctrl+P` / `Cmd+P`) and find **Linker: Preview and convert links in current note** or **Linker: Preview and convert links in entire vault** (names appear in Russian when the Russian interface was active at plugin load). Review the preview and confirm before modifying any notes.
+- **Existing notes:** Open the command palette (`Ctrl+P` / `Cmd+P`) and find **Linker: Preview and convert links in current note** or **Linker: Preview and convert links in entire vault** (command labels follow the selected interface language at plugin load). Review the preview and confirm before modifying any notes.
+
+The current-note ribbon opens the same preview as the command. Optional new-note processing applies local rules to newly created Markdown files and their immediate importer writes; established notes and later updates are processed manually. No web titles are fetched in this workflow.
 
 The plugin preserves deliberate existing `![[...]]` embeds and does not rewrite fenced code blocks, YAML frontmatter, inline code, or HTML-comment lines. Bulk conversion changes existing notes only after confirmation. **Back up the vault before batch conversion.**
 
 **YouTube settings:** **Enable YouTube embedding** is the master switch for conversion (including the commands under `Ctrl+P` / `Cmd+P`). Its nested **Automatically embed on paste and typing** switch controls only the editor's immediate automatic conversion. Turn it off to preserve newly pasted or typed YouTube URLs until you explicitly run a preview-and-convert command. Turning off the master switch disables both paths. Existing saved settings are retained.
 
-## Web page titles (development build, not released in 0.5.1)
+## Web page titles
 
 In **Settings → Linker → Web page titles**, enable the independent options as needed:
 
@@ -133,6 +137,8 @@ In **Settings → Linker → Web page titles**, enable the independent options a
 **Network and privacy:** when a title is requested, the plugin sends a GET request to the destination URL (including its path and query, excluding the fragment) via Obsidian, not to a third-party title service. Do not fetch sensitive or signed URLs unless you intend to contact those sites. No telemetry or persistent title cache; successful titles are cached in memory for up to 30 minutes. Failed lookups leave links unchanged. Title retrieval is never triggered by startup, vault-wide conversion, automatic import or sync. Clearly local hosts and IP literals are excluded from requests, but Obsidian controls DNS and redirects; this is not a private-network isolation guarantee. The native API cannot cancel a submitted request or cap its download size in advance. The plugin limits parsing to 2 MiB, uses three concurrent requests per service instance, and limits caller waiting to 10 seconds per started request. See [implementation details](docs/WEB_LINK_TITLES.md).
 
 ## Limitations
+
+- Acceptance testing was performed on Fedora desktop Obsidian; Windows, macOS and the minimum supported Obsidian version have not been independently retested for 0.6.0.
 
 - External paths must be absolute, are device-specific, and may be inaccessible in sandboxed installations such as Flatpak.
 - This release is **desktop-only**, not a mobile plugin.
@@ -154,11 +160,11 @@ npm run build
 npm test
 ```
 
-GitHub Actions runs the same checks on pushes and pull requests. The plugin uses TypeScript and Obsidian's editor API; no external runtime packages are required. Title retrieval in development builds uses the native Obsidian network API.
+GitHub Actions runs the same checks on pushes and pull requests. The plugin uses TypeScript and Obsidian's editor API; no external runtime packages are required. Title retrieval uses the native Obsidian network API.
 
 ## Development and release policy
 
-**Release 0.5.1 is the current stable version.** Proposed work is not released merely because it appears in the roadmap.
+**Release 0.6.0 is the current stable version.** Proposed work is not released merely because it appears in the roadmap.
 
 1. **Discuss each development stage in detail before implementation.** Agree on scope, risks, acceptance criteria, and regression scenarios.
 2. Develop on a **separate Git branch / pull request**, preserving the stable release. Run `npm ci`, `npm run validate`, `npm run typecheck`, `npm run lint`, `npm run build`, and `npm test`. GitHub CI also checks reproducible builds and provides an installable test artifact.
@@ -168,7 +174,7 @@ GitHub Actions runs the same checks on pushes and pull requests. The plugin uses
 
 **Do not publish directly from a test branch, automatically advance stages, or release solely on the basis of a passing CI run.** Local validation and a release decision are required.
 
-## Proposed work (not available in 0.5.1)
+## Proposed work (not available in 0.6.0)
 
 - **Compatibility and code hygiene:** address the remaining [Obsidian Community review warnings (Issue #9)](https://github.com/bratietokone/Linker4Obsidian/issues/9), with emphasis on external-path safety and support for Obsidian 1.8.7+.
 - **Attachment audit:** discuss a separate module for scanning vault attachments, reporting possibly unused files, previewing evidence and allowing exclusions. Initial design is **read-only**; it does not delete anything.

@@ -28,8 +28,8 @@ separate maintainer approval.
 
 ## Functional work (separate design and approval)
 
-1. Telegram Sync / background vault events ([#15](https://github.com/bratietokone/Linker4Obsidian/issues/15)).
-2. Auto Link Title (separate proposal; no network access without explicit design).
+1. Initial new-note processing ([#15](https://github.com/bratietokone/Linker4Obsidian/issues/15)): implemented for 0.6.0 with opt-in bounded importer processing; later updates to existing notes remain manual.
+2. Auto Link Title: implemented for 0.6.0 with opt-in automatic network requests and explicit manual actions; see [design and limits](WEB_LINK_TITLES.md).
 3. Read-only attachment audit, exclusions, preview and report.
 4. Optional, confirmed trash operation only after audit accuracy is validated.
 

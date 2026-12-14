@@ -188,3 +188,10 @@ bump or merge authorization implied.
   15.59 s), including the two visibility regression scenarios and all
   12 long-note/tab checkpoints. Runtime is unchanged from ab3d019.
   Manual visual acceptance of the original report remains pending.
+
+- Manual visual acceptance (2026-12-14): user confirmed external links
+  no longer disappear in the dedicated Fedora VM test vault. The fixture
+  included 72 mixed Wiki/Markdown references to actual files and directories,
+  spaces and Cyrillic paths, and a long note. Visual acceptance is complete;
+  separate native opening of every fixture link was not reported. The runtime
+  is unchanged from the fully tested ab3d019 revision.

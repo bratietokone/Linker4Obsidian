@@ -13,13 +13,13 @@ Plugin comunitario para la versión de escritorio de [Obsidian](https://obsidian
 - Convierte URL independientes de YouTube (incluidos Shorts y `/live/`) en `![](URL)`.
 - Ofrece vista previa y confirmación antes de convertir enlaces de la nota actual o toda la bóveda.
 - Interfaz en modo automático (idioma de Obsidian), English, Русский, Español y 简体中文.
-- No requiere cuenta ni servicio externo y no envía el contenido de tus notas a un servidor.
+- No requiere cuenta ni un servicio adicional. Las solicitudes de títulos en las compilaciones de desarrollo se describen más abajo.
 
 - **Archivos y carpetas externos:** crea enlaces Markdown `file:///` y Wiki `[[external:...]]` a archivos externos sin copiarlos a la bóveda.
 
 > **Migración desde Linker4Obsidian 0.4.0 o anterior:** el ID ha cambiado de `linker4obsidian` a `linker`. Desactiva el plugin anterior, instala Linker 0.5.0 o posterior en `.obsidian/plugins/linker/` y copia el antiguo `data.json` si deseas conservar los ajustes. Comprueba la instalación antes de eliminar la carpeta anterior.
 
-**Acceso al sistema de archivos y privacidad:** la función de enlaces externos (solo escritorio) consulta mediante Node.js los metadatos de la ruta local que el usuario elige o abre, y emplea Electron para abrir o mostrar el archivo o carpeta. Ese acceso fuera de la bóveda solo se necesita para esta función. El plugin no lee ni transmite el contenido de archivos externos, no envía notas y no recopila telemetría.
+**Acceso al sistema de archivos y privacidad:** la función de enlaces externos (solo escritorio) consulta mediante Node.js los metadatos de la ruta local que el usuario elige o abre, y emplea Electron para abrir o mostrar el archivo o carpeta. Ese acceso fuera de la bóveda solo se necesita para esta función. El plugin no lee ni transmite el contenido de archivos externos y no recopila telemetría. La obtención de títulos es una función de red opcional descrita más abajo.
 
 ## Instalación (Windows, macOS y Linux)
 
@@ -113,6 +113,16 @@ Los enlaces se abren en el modo de lectura o Live Preview mediante la aplicació
 Las incrustaciones intencionales se conservan. Se omiten bloques de código, código en línea, frontmatter YAML y líneas con comentarios HTML. **Haz una copia de seguridad antes de la conversión masiva.**
 
 **Configuración de YouTube:** **Activar la incrustación de YouTube** permite la conversión, incluidos los comandos de vista previa (`Ctrl+P` / `Cmd+P`). La opción anidada **Incrustar automáticamente al pegar y escribir** solo controla el procesamiento inmediato en el editor. Si se desactiva, los enlaces insertados permanecen intactos hasta usar un comando de conversión. Al desactivar el interruptor principal, se desactivan ambas formas. Se mantienen los ajustes guardados.
+
+## Títulos de páginas web (compilación de desarrollo, no publicados en 0.5.1)
+
+En **Ajustes → Linker → Títulos de páginas web** puedes configurar opciones independientes:
+
+- **Obtener títulos automáticamente al pegar** (desactivado por defecto): convierte URL HTTP(S) simples pegadas, incluso varias dentro de un texto, en enlaces Markdown con título. Escribir manualmente no inicia solicitudes. Al pegar una sola URL sobre texto seleccionado de una línea, se usa ese texto como título.
+- **Obtener títulos al convertir la nota actual** (desactivado por defecto): utiliza el botón existente o el comando de la nota actual, elige categorías, prepara la vista previa y confirma los cambios. Se conservan los títulos existentes; los enlaces aptos para incrustar YouTube tienen prioridad.
+- **Mostrar acciones de títulos en el menú contextual** (activado por defecto): permite obtener el título de una URL simple o actualizar el de un enlace Markdown. Los comandos también están disponibles en la paleta independientemente del modo automático.
+
+**Red y privacidad:** al obtener un título, se envía una solicitud GET a la URL de destino (ruta y parámetros de consulta, sin fragmento) mediante Obsidian, sin un servicio de títulos externo. No solicites títulos de URL sensibles o firmadas si no deseas contactar con esos sitios. No hay telemetría ni caché persistente; los títulos obtenidos se guardan en memoria hasta 30 minutos. Si falla la solicitud, el enlace no cambia. El inicio, la conversión de toda la bóveda y la importación o sincronización automáticas nunca solicitan títulos. Se excluyen las direcciones IP y los nombres claramente locales, pero Obsidian controla el DNS y las redirecciones; no se garantiza el aislamiento de la red privada. La API nativa no permite cancelar una solicitud ya enviada ni limitar la descarga de antemano. Se limita el análisis a 2 MiB, tres solicitudes simultáneas por instancia del servicio y diez segundos de espera por solicitud iniciada. [Detalles técnicos](docs/WEB_LINK_TITLES.md).
 
 ## Limitaciones
 

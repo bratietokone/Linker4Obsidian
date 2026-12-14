@@ -4,6 +4,12 @@
 
 All notable changes to Linker4Obsidian are documented here.
 
+## Unreleased — web page titles
+
+- Added optional title retrieval for pasted URLs, individual fetch and refresh commands, and configurable editor context-menu actions.
+- Extended the current-note conversion button and command with category selection, title retrieval progress and confirmed preview. Vault-wide and automatic import conversion never retrieve web titles.
+- Added bounded native HTTP requests, an in-memory cache, stale-edit protection, four-language UI and desktop regression coverage.
+
 ## [0.5.1] - 2026-10-23
 
 - Resolved the Obsidian Community source-review crash caused by a DOM event callback matching a buggy sample-code lint rule.

@@ -13,13 +13,13 @@ A desktop [Obsidian](https://obsidian.md/) community plugin that automatically e
 - YouTube links (`youtube.com`, `youtu.be`, Shorts, `/live/`) are converted to `![](URL)` when pasted in a suitable location or processed by the conversion command.
 - Review changes before converting links in the current note or the entire vault.
 - User interface language: **Automatic (Obsidian language)**, **English**, **Русский**, **Español**, or **简体中文**. Settings, dialogs, and messages use the selected language; commands pick up a new language after reloading the plugin.
-- No account or additional runtime service is needed. The plugin does not send vault content to a server.
+- No account or additional runtime service is needed. Web-title requests in development builds are described below.
 
 - **External files and folders:** create Markdown `file:///` or Wiki `[[external:...]]` links to items outside the vault and open them using your OS. No attachments are copied.
 
 > **Migrating from Linker4Obsidian 0.4.0 or earlier:** the plugin ID changed from `linker4obsidian` to `linker`. Disable the old plugin, install Linker 0.5.0 or later into `.obsidian/plugins/linker/`, and copy the old `data.json` if you want to preserve settings. Verify the new installation before deleting the old plugin folder. Older release packages use a different ID.
 
-**Filesystem access and privacy:** The desktop-only external-link feature uses Node.js filesystem metadata checks to verify the local path selected or clicked by the user. It then asks Electron to open or reveal that file or directory using the operating system. Access outside the vault is needed only for this feature; the plugin does not read or upload external file contents, transmit vault data, or collect telemetry.
+**Filesystem access and privacy:** The desktop-only external-link feature uses Node.js filesystem metadata checks to verify the local path selected or clicked by the user. It then asks Electron to open or reveal that file or directory using the operating system. Access outside the vault is needed only for this feature; the plugin does not read or upload external file contents or collect telemetry. Web-title retrieval is a separate, optional network feature described below.
 
 ## Installation (Windows, macOS, Linux)
 
@@ -122,6 +122,16 @@ The plugin preserves deliberate existing `![[...]]` embeds and does not rewrite 
 
 **YouTube settings:** **Enable YouTube embedding** is the master switch for conversion (including the commands under `Ctrl+P` / `Cmd+P`). Its nested **Automatically embed on paste and typing** switch controls only the editor's immediate automatic conversion. Turn it off to preserve newly pasted or typed YouTube URLs until you explicitly run a preview-and-convert command. Turning off the master switch disables both paths. Existing saved settings are retained.
 
+## Web page titles (development build, not released in 0.5.1)
+
+In **Settings → Linker → Web page titles**, enable the independent options as needed:
+
+- **Automatically fetch titles on paste** (off by default): turn plain pasted HTTP(S) URLs into titled Markdown links, including multiple URLs in prose. Manual typing does not initiate a request. A single URL pasted over selected single-line text uses that text as its label.
+- **Fetch titles when converting current note** (off by default): use the existing ribbon button or current-note command. Choose eligible categories, prepare the preview, and approve the proposed changes before writing. Existing labels are kept; eligible YouTube embeds have priority.
+- **Show web title actions in editor context menu** (on by default): use **Fetch web link title** on a plain URL or **Refresh web link title** on a labeled Markdown link. These commands also work from the command palette independently of automatic paste.
+
+**Network and privacy:** when a title is requested, the plugin sends a GET request to the destination URL (including its path and query, excluding the fragment) via Obsidian, not to a third-party title service. Do not fetch sensitive or signed URLs unless you intend to contact those sites. No telemetry or persistent title cache; successful titles are cached in memory for up to 30 minutes. Failed lookups leave links unchanged. Title retrieval is never triggered by startup, vault-wide conversion, automatic import or sync. Clearly local hosts and IP literals are excluded from requests, but Obsidian controls DNS and redirects; this is not a private-network isolation guarantee. The native API cannot cancel a submitted request or cap its download size in advance. The plugin limits parsing to 2 MiB, uses three concurrent requests per service instance, and limits caller waiting to 10 seconds per started request. See [implementation details](docs/WEB_LINK_TITLES.md).
+
 ## Limitations
 
 - External paths must be absolute, are device-specific, and may be inaccessible in sandboxed installations such as Flatpak.
@@ -144,7 +154,7 @@ npm run build
 npm test
 ```
 
-GitHub Actions runs the same checks on pushes and pull requests. The plugin uses TypeScript and Obsidian's editor API; no external runtime packages or network requests are required.
+GitHub Actions runs the same checks on pushes and pull requests. The plugin uses TypeScript and Obsidian's editor API; no external runtime packages are required. Title retrieval in development builds uses the native Obsidian network API.
 
 ## Development and release policy
 

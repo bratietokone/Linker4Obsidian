@@ -179,3 +179,30 @@ explicit preview and network/failure explanations, and "Prepare preview"
 as the primary action. All four locales and existing E2E assertions are
 updated. No conversion or network behavior changed. The revised dialog
 requires CI and desktop verification.
+
+## Final acceptance and audit (2026-12-14)
+
+- Tested runtime head bb79023: CI run 49303908665 passed (typecheck,
+  lint with 0 errors and 14 warnings, reproducible build, unit and
+  integration tests, harness checks). Gitleaks reported no leaks;
+  root and E2E npm audit each reported zero known vulnerabilities.
+- Fedora desktop E2E: 10/10 suites, 45/45 tests, 22.61 s. Operator
+  confirmed the revised native category dialog visually acceptable.
+  Earlier real-site automatic, explicit, and mixed-note tests accepted.
+- No new dependencies, no lockfile or version change. No new release.
+  All four README languages distinguish the unreleased feature from 0.5.1,
+  document opt-in controls and destination requests, and include unreleased
+  changelog entries. Release version selection remains separate.
+- Remaining limitations: conservative Markdown scanner, native request
+  cancellation/download/DNS/redirect limits, no cross-platform or minimum
+  Obsidian-version desktop retest in this stage. Cancelling a note operation
+  stops its workers from submitting additional lookups and prevents writes;
+  requests already submitted to the shared service can still complete.
+  A plugin reload cannot abort requests from the previous service instance.
+  Manual snapshot checks are intentionally conservative. Performance on
+  very large pasted documents and many URLs has not been benchmarked.
+- Lint warnings include existing settings search compatibility, timers,
+  ribbon style assignment, control-character validation regexes, and inert
+  template HTML extraction. The HTML template remains detached; remote
+  markup is not attached to the live DOM. No runtime changes made during
+  this documentation pass; final docs commit needs CI before merging.

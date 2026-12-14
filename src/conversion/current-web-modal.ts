@@ -5,8 +5,10 @@ import { tr } from '../locales/translate';
 import { resolveCurrentTitles, type CurrentCategories, type CurrentOptions,
   type CurrentSelection, type CurrentTitleProvider } from './current-web-plan';
 
-const labels: Record<keyof CurrentCategories, TranslationKey> = {
-  wiki: 'currentCategoryWiki', youtube: 'currentCategoryYouTube', web: 'currentCategoryWeb'
+const categoryText: Record<keyof CurrentCategories, { name: TranslationKey; description: TranslationKey }> = {
+  wiki: { name: 'currentCategoryWiki', description: 'currentCategoryWikiDesc' },
+  youtube: { name: 'currentCategoryYouTube', description: 'currentCategoryYouTubeDesc' },
+  web: { name: 'currentCategoryWeb', description: 'currentCategoryWebDesc' }
 };
 
 /** Selection and progress are one modal, so Escape/Cancel also stops
@@ -42,17 +44,23 @@ export class CurrentWebModal extends Modal {
     const { contentEl } = this;
     contentEl.empty();
     contentEl.createEl('h2', { text: tr(this.settings, 'currentCategoriesTitle') });
-    contentEl.createEl('p', { text: tr(this.settings, 'currentNetworkConsent') });
+    contentEl.createEl('p', { text: tr(this.settings, 'currentCategoriesIntro') });
     let updateButton = () => {};
     for (const key of ['wiki', 'youtube', 'web'] as const) {
       if (!this.options.counts[key]) continue;
-      new Setting(contentEl).setName(tr(this.settings, labels[key]))
-        .setDesc(String(this.options.counts[key]))
+      const category = categoryText[key];
+      new Setting(contentEl)
+        .setName(tr(this.settings, 'currentCategoryCount', {
+          name: tr(this.settings, category.name), count: this.options.counts[key]
+        }))
+        .setDesc(tr(this.settings, category.description))
         .addToggle(toggle => toggle.setValue(this.selected[key]).onChange(value => {
           this.selected[key] = value;
           updateButton();
         }));
     }
+    if (this.options.counts.web)
+      contentEl.createEl('p', { text: tr(this.settings, 'currentNetworkConsent'), cls: 'setting-item-description' });
     new Setting(contentEl)
       .addButton(btn => btn.setButtonText(tr(this.settings, 'cancel')).onClick(() => this.close()))
       .addButton(btn => {

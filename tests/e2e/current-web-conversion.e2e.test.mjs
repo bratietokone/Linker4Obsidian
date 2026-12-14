@@ -38,7 +38,7 @@ describe('Linker: current-note category selection and web title preview',()=>{
         const same=(actual,expected,message)=>assert(JSON.stringify(actual)===JSON.stringify(expected),message);
         const pause=()=>new Promise(resolve=>setTimeout(resolve,80));
         let file,leaf,view;
-        const titles=['Select conversions for the current note','Fetching web page titles',
+        const titles=['Process current note','Fetching web page titles',
           'Convert links in the current note?','Convert links in the entire vault?'];
         const findModal=title=>[...document.querySelectorAll('.modal')].find(el=>
           el.querySelector('h2')?.textContent?.trim()===title);
@@ -52,15 +52,18 @@ describe('Linker: current-note category selection and web title preview',()=>{
         };
         const toggle=(modal,label)=>{
           const row=[...modal.querySelectorAll('.setting-item')].find(el=>
-            el.querySelector('.setting-item-name')?.textContent?.trim()===label);
+            el.querySelector('.setting-item-name')?.textContent?.trim().startsWith(label+' ('));
           const control=row?.querySelector('.checkbox-container');
           assert(control,'Missing category toggle: '+label);return control;
         };
-        const counts=modal=>Object.fromEntries([...modal.querySelectorAll('.setting-item')]
-          .filter(row=>row.querySelector('.checkbox-container')).map(row=>[
-            row.querySelector('.setting-item-name')?.textContent?.trim(),
-            Number(row.querySelector('.setting-item-description')?.textContent?.trim())
-          ]));
+        const categoryRows=modal=>[...modal.querySelectorAll('.setting-item')]
+          .filter(row=>row.querySelector('.checkbox-container'));
+        const counts=modal=>Object.fromEntries(categoryRows(modal).map(row=>{
+          const name=row.querySelector('.setting-item-name')?.textContent?.trim() ?? '';
+          const match=/^(.+) \((\d+)\)$/.exec(name);
+          assert(match,'Missing category count in heading');
+          return [match[1],Number(match[2])];
+        }));
         const read=()=>mode==='source'?view.editor.getValue():app.vault.read(file);
         const noModal=async()=>await waitUntil({message:'Conversion modal stayed open',
           predicate:()=>!titles.some(title=>findModal(title))});
@@ -116,14 +119,22 @@ describe('Linker: current-note category selection and web title preview',()=>{
           const choice=await waitModal(titles[0]);
           same(counts(choice),{'Wiki links and attachments':1,'YouTube embedding':1,'Web page titles':links.length},
             'Incorrect category counts');
+          same(categoryRows(choice).map(row=>row.querySelector('.setting-item-description')?.textContent?.trim()),[
+            'Convert links into embedded attachments according to your configured rules.',
+            'Replace eligible YouTube links with embedded video players.',
+            'Retrieve page titles and replace plain URLs with titled Markdown links.'
+          ],'Incorrect category explanations');
+          assert(choice.textContent.includes('A preview of the result will be shown before any changes are made.'),'Missing preview explanation');
+          assert(choice.textContent.includes('Retrieving titles sends requests to the destination websites and requires internet access.'),'Missing network disclosure');
+          assert(choice.textContent.includes('If a site is unavailable, the original URL remains unchanged.'),'Missing failure explanation');
           same(calls,[],'Request started before consent');
           same(await read(),raw,'Selection dialog modified the note');
           if(scenario==='cancel-selection'){
-            // No selected categories must disable Continue.
+            // No selected categories must disable Prepare preview.
             for(const label of ['Wiki links and attachments','YouTube embedding','Web page titles'])toggle(choice,label).click();
-            assert(button(choice,'Continue').disabled,'Continue enabled without categories');
+            assert(button(choice,'Prepare preview').disabled,'Prepare preview enabled without categories');
             toggle(choice,'Web page titles').click();
-            assert(!button(choice,'Continue').disabled,'Continue stayed disabled after selection');
+            assert(!button(choice,'Prepare preview').disabled,'Prepare preview stayed disabled after selection');
             button(choice,'Cancel').click();await noModal();
             same(calls,[],'Cancelled selection initiated a request');
             same(await read(),raw,'Cancelled selection modified the note');
@@ -135,7 +146,7 @@ describe('Linker: current-note category selection and web title preview',()=>{
           if(scenario==='local-only')toggle(choice,'Web page titles').click();
           // For mixed apply select web and Wiki, leave YouTube unchanged.
           if(scenario==='apply-source')toggle(choice,'YouTube embedding').click();
-          button(choice,'Continue').click();
+          button(choice,'Prepare preview').click();
           if(scenario==='local-only'){
             const final=await waitModal(titles[2]);
             same(calls,[],'Deselected web category initiated a request');

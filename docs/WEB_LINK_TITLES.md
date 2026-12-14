@@ -167,3 +167,15 @@ count, so the precise cause is unconfirmed. Isolate attachment extensions
 per scenario to avoid eligibility leaking between shared-vault fixtures;
 retain exact scope verification and report count-only diagnostics. No
 production conversion behavior changed. Rerun required.
+
+### Stage 5 acceptance and dialog refinement
+
+Fedora E2E at c725f53 passed 10/10 files, 45/45 tests (21.87 s), including
+all eight current-note scenarios. The operator confirmed mixed conversion
+with real sites worked and requested clearer category explanations.
+The agreed UI refinement preserves native Obsidian controls: heading
+"Process current note", counts in category names, localized descriptions,
+explicit preview and network/failure explanations, and "Prepare preview"
+as the primary action. All four locales and existing E2E assertions are
+updated. No conversion or network behavior changed. The revised dialog
+requires CI and desktop verification.

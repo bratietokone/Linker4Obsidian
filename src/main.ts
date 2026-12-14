@@ -29,7 +29,8 @@ export default class LinkerPlugin extends Plugin {
   async onload(): Promise<void> {
     const saved: unknown = await this.loadData();
     this.settings = normalizeSettings(saved);
-    const conversion = new ConversionController(this.app, () => this.settings);
+    const titles = this.webTitleService = createWebTitleService();
+    const conversion = new ConversionController(this.app, () => this.settings, titles);
     this.addSettingTab(new LinkerSettingTab(this.app, this));
     const externalTranslate = (key: string, params: Record<string, string | number> = {}) =>
       tr(this.settings, key as TranslationKey, params);
@@ -58,12 +59,11 @@ export default class LinkerPlugin extends Plugin {
       }
     });
 
-    const titles = this.webTitleService = createWebTitleService();
     const webPaste = new WebTitlePasteController(this.app, () => this.settings, titles, () => conversion.isBusy);
     const webManual = new ManualWebTitleController(this.app, () => this.settings, titles, () => conversion.isBusy);
     webManual.register(this);
     this.refreshWebTitleSettings = () => webPaste.settingsChanged();
-    this.register(() => { webPaste.dispose(); webManual.dispose(); titles.dispose(); });
+    this.register(() => { conversion.dispose(); webPaste.dispose(); webManual.dispose(); titles.dispose(); });
     const automatic = new AutomaticConversionController(this.app, () => this.settings,
       () => conversion.isApplying || webManual.isApplying, webPaste, webManual);
     automatic.register(this);

@@ -12,6 +12,7 @@ export interface LinkerSettings {
   externalOpenMode: ExternalOpenMode;
   automaticWiki: boolean;
   automaticWebTitles: boolean;
+  currentNoteWebTitles: boolean;
   webTitleContextMenu: boolean;
   processNewNotes: boolean;
   showConversionRibbon: boolean;
@@ -29,6 +30,7 @@ const DEFAULT_SETTINGS: LinkerSettings = {
   externalOpenMode: 'open',
   automaticWiki: true,
   automaticWebTitles: false,
+  currentNoteWebTitles: false,
   webTitleContextMenu: true,
   processNewNotes: false,
   showConversionRibbon: true,
@@ -82,6 +84,7 @@ export function normalizeSettings(value: unknown): LinkerSettings {
     externalOpenMode: choice(own(saved, 'externalOpenMode'), ['open', 'reveal'], defaults.externalOpenMode),
     automaticWiki: booleanOr(own(saved, 'automaticWiki'), defaults.automaticWiki),
     automaticWebTitles: booleanOr(own(saved, 'automaticWebTitles'), defaults.automaticWebTitles),
+    currentNoteWebTitles: booleanOr(own(saved, 'currentNoteWebTitles'), defaults.currentNoteWebTitles),
     webTitleContextMenu: booleanOr(own(saved, 'webTitleContextMenu'), defaults.webTitleContextMenu),
     processNewNotes: booleanOr(own(saved, 'processNewNotes'), defaults.processNewNotes),
     showConversionRibbon: booleanOr(own(saved, 'showConversionRibbon'), defaults.showConversionRibbon),

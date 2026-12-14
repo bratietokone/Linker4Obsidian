@@ -121,3 +121,29 @@ measured result for each site or proof of network isolation.
 - Current-note ribbon expansion remains pending. New CI cases and controlled
   desktop E2E cover command and menu availability, request freshness, label
   replacement and stale results. Real context-menu UI needs manual validation.
+
+### Stage 4 acceptance
+
+At c7ba646 the Fedora desktop suite passed 9/9 files, 37/37 tests (19.77 s).
+The operator confirmed the manual command/context-menu checks worked. The
+initial Russian labels were expected because the test vault explicitly set
+Russian; the independent language setting was explained and accepted.
+
+## Stage 5 — current-note ribbon and command
+
+- Separate opt-in currentNoteWebTitles setting (default off). Existing ribbon
+  and current-note command share it. No change to whole-vault or importer
+  conversion. When eligible URLs exist, list the nonempty categories with
+  counts and let the user choose before any network request; otherwise keep
+  the existing direct preview. The initial checkboxes are selected by default.
+- Eligible YouTube embeds retain priority, even if deselected in the category
+  dialog; the title category never updates existing labels. Cancel stops
+  queued lookup submission and prevents writes; native in-flight requests
+  cannot be aborted. Show lookup progress and actual failed-title count.
+- Final preview uses the successful title edits in original coordinates and
+  recomputed selected local rules. Apply rechecks the note fingerprint,
+  settings, editor/file identity and reading-view atomic write guard; no
+  network requests at apply. On failure retain the original URL.
+- Mixed category selection, consent, cancellation, partial failure, and
+  source/reading view behavior require CI and desktop acceptance. No release
+  or merge yet.

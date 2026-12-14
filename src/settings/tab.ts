@@ -87,6 +87,11 @@ export class LinkerSettingTab extends PluginSettingTab {
         this.plugin.settings.automaticWebTitles = value;
         await this.plugin.saveSettings();
       }));
+    new Setting(containerEl).setName(t('currentNoteWebTitles')).setDesc(t('currentNoteWebTitlesDesc'))
+      .addToggle(toggle => toggle.setValue(this.plugin.settings.currentNoteWebTitles).onChange(async value => {
+        this.plugin.settings.currentNoteWebTitles = value;
+        await this.plugin.saveSettings();
+      }));
     new Setting(containerEl).setName(t('webTitleContextMenu')).setDesc(t('webTitleContextMenuDesc'))
       .addToggle(toggle => toggle.setValue(this.plugin.settings.webTitleContextMenu).onChange(async value => {
         this.plugin.settings.webTitleContextMenu = value;

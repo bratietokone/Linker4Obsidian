@@ -128,3 +128,31 @@ for the tested scope. A02/A04 retain documented parser and platform limits;
 A12 retains the settings warning; A13 retains cross-platform/minimum-version
 and independent dependency smoke coverage gaps. No additional speculative
 optimization or refactoring required. Merge requires explicit approval.
+
+
+## Live Preview external-link visibility regression (2026-12-14 UTC)
+
+- User reported disappearing external links in Live Preview after the audit.
+- Revision 7087f6b reproduced 23 failing states while Markdown remained
+  intact. CI 49175350459 passed (CI does not run the desktop suite).
+- Revision ab3d019 uses inclusive whole-link replacements and a highest
+  precedence decoration provider. CI 49240723086 passed; the targeted
+  desktop regression passed in 5.94 s. Reading View assertion now waits
+  for asynchronous rendering. No claim of independent attribution to
+  either change in isolation.
+- Additional long-note scrolling/tab-switch coverage checks actual visible
+  Linker widgets and unchanged source across 12 checkpoints in two notes.
+  Extended desktop suite and manual visual verification remain pending.
+
+- Revision 37ad503: CI 49241441328 passed; complete ordinary desktop
+  suite passed on the isolated Fedora VM (7/7 suites, 31/31 cases in
+  15.59 s), including the two visibility regression scenarios and all
+  12 long-note/tab checkpoints. Runtime is unchanged from ab3d019.
+  Manual visual acceptance of the original report remains pending.
+
+- Manual visual acceptance (2026-12-14): user confirmed external links
+  no longer disappear in the dedicated Fedora VM test vault. The fixture
+  included 72 mixed Wiki/Markdown references to actual files and directories,
+  spaces and Cyrillic paths, and a long note. Visual acceptance is complete;
+  separate native opening of every fixture link was not reported. The runtime
+  is unchanged from the fully tested ab3d019 revision.

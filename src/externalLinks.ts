@@ -7,7 +7,7 @@ import { openExternalTarget, type Translate } from './external-links/open';
 export { createExternalLink, resolveExternalTarget, isExternalWikiTarget, readExternalLinkFromWiki, isExecutablePath, type ExternalFormat, type ExternalOpenMode, type ExternalKind, type ExternalConfig } from './external-links/paths';
 export { openExternalTarget } from './external-links/open';
 import { Decoration, DecorationSet, EditorView, ViewPlugin, WidgetType } from '@codemirror/view';
-import { EditorState, StateEffect, StateField, type Range, type Text } from '@codemirror/state';
+import { EditorState, Prec, StateEffect, StateField, type Range, type Text } from '@codemirror/state';
 import * as path from 'node:path';
 /** Dialog always permits entering a path, even if the native picker is unavailable. */
 export class ExternalInsertModal extends Modal {
@@ -159,7 +159,11 @@ export function getExternalEditorExtension(config: () => ExternalConfig, t: Tran
     for (const link of links) {
       // Preserve direct editing when the caret enters a rendered link.
       if (cursor >= link.from - 1 && cursor <= link.to + 1) continue;
+      // Start before non-inclusive syntax-hiding replacements at the same
+      // offset. The entire link must be owned by one visible replacement.
+      // Ranges are rebuilt/mapped explicitly and omitted near the cursor.
       decorations.push(Decoration.replace({
+        inclusive: true,
         widget: new ExternalLinkWidget(link.target, link.label)
       }).range(link.from, link.to));
     }
@@ -187,7 +191,9 @@ export function getExternalEditorExtension(config: () => ExternalConfig, t: Tran
       }
       return decorations;
     },
-    provide: field => EditorView.decorations.from(field)
+    // Give whole-link replacements priority over overlapping native syntax
+    // decorations when their boundary sides are equal.
+    provide: field => Prec.highest(EditorView.decorations.from(field))
   });
 
   // Track only live editor views. Their decorations are owned by the StateField.

@@ -97,8 +97,19 @@ describe('Linker: multi-link Live Preview visibility', () => {
           await move(3,0,'after disable and re-enable');
           await view.setState({...view.getState(),file:file.path,mode:'preview'},{history:false});
           await waitUntil({message:'Reading View did not activate',predicate:()=>Boolean(view.containerEl.querySelector('.markdown-preview-view'))&&view.getMode()==='preview'});
-          const reading=view.containerEl.querySelector('.markdown-preview-view')?.innerText??'';
-          const readingVisible=reading.split('Sample file.txt').length-1===2&&reading.includes('Test folder')&&reading.includes('Reveal-only.txt');
+          const readingReady=()=>{
+            const reading=view.containerEl.querySelector('.markdown-preview-view')?.innerText??'';
+            return reading.split('Sample file.txt').length-1===2&&reading.includes('Test folder')&&reading.includes('Reveal-only.txt');
+          };
+          // Reading View rendering is asynchronous; wait for its content,
+          // not merely the existence of the preview container.
+          let readingVisible=false;
+          try {
+            await waitUntil({message:'Reading View fixture links not rendered',predicate:readingReady});
+            readingVisible=true;
+          } catch {
+            // Keep the Live Preview diagnostics even if Reading View fails.
+          }
           view=await live();
           await move(3,0,'after Reading View round trip');
           await leaf.openFile(other);

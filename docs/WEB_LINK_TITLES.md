@@ -159,3 +159,11 @@ conversion without web requests. Uses actual Obsidian modal controls and
 synthetic transport responses, never real external sites or the clipboard.
 CI at 9306dc2 passed before adding this suite. Desktop execution of the
 new suite and visual acceptance remain pending.
+
+First Fedora run at 00d2da2: 44/45 tests passed in 22.33 s; seven of eight
+new scenarios passed. The vault scenario rejected its unexpected preview
+scope before applying. The original assertion did not print the actual
+count, so the precise cause is unconfirmed. Isolate attachment extensions
+per scenario to avoid eligibility leaking between shared-vault fixtures;
+retain exact scope verification and report count-only diagnostics. No
+production conversion behavior changed. Rerun required.

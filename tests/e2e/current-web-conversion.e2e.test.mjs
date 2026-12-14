@@ -18,7 +18,10 @@ describe('Linker: current-note category selection and web title preview',()=>{
         const service=plugin.webTitleService, originalRequest=service.request;
         const prefix='https://example.com/linker-current-'+scenario+'-';
         const a=prefix+'a',b=prefix+'b',c=prefix+'c',d=prefix+'d';
-        const extension='linkercurrentwebfixture';
+        // Give every scenario its own extension. The harness shares a vault
+        // across cases; delayed editor saves or retained fixture notes must
+        // not become eligible for the later whole-vault operation.
+        const extension='linkercurrentwebfixture'+scenario.replace(/-/g,'');
         const wiki='[[attachment.'+extension+']]';
         const youtube='https://youtu.be/dQw4w9WgXcQ';
         const embed='![](https://www.youtube.com/watch?v=dQw4w9WgXcQ)';
@@ -85,10 +88,16 @@ describe('Linker: current-note category selection and web title preview',()=>{
           if(scenario==='vault'){
             app.commands.executeCommandById('linker:convert-entire-vault');
             const modal=await waitModal(titles[3]);
-            assert(modal.querySelector('p')?.textContent?.startsWith('1 changes in 1 notes.'),
-              'Unexpected whole-vault scope');
-            assert([...modal.querySelectorAll('li')].some(el=>el.textContent?.startsWith(file.path+' — ')),
-              'Whole-vault preview missing fixture');
+            const description=modal.querySelector('p')?.textContent ?? '';
+            const previewNotes=[...modal.querySelectorAll('li')].map(el=>el.textContent ?? '');
+            // Do not weaken the fail-closed scope check. Include the count
+            // and number of preview rows for diagnosis without logging URLs
+            // or note contents.
+            assert(description.startsWith('1 changes in 1 notes.'),
+              'Unexpected whole-vault scope: '+(description.match(/^\d+ changes in \d+ notes\./)?.[0] ?? 'unrecognized count')+
+              '; preview rows='+previewNotes.length);
+            assert(previewNotes.length===1 && previewNotes[0].startsWith(file.path+' — '),
+              'Whole-vault preview does not identify exactly the intended fixture');
             same(calls,[],'Whole-vault preview initiated web requests');
             const old=new Set(document.querySelectorAll('.notice'));
             button(modal,'Apply').click();

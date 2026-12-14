@@ -7,7 +7,7 @@ export function extractWebTitle(html: string): string | null {
   const template = document.createElement('template');
   // This is an inert HTML parser, not a rendered DOM sink. No node from
   // template.content is attached to the document or returned to the caller.
-  // eslint-disable-next-line no-unsanitized/property
+  // eslint-disable-next-line no-unsanitized/property -- Parse untrusted HTML only in an inert, detached template; return text and never attach parsed nodes.
   template.innerHTML = html;
   const root = template.content;
   const title = normalizeWebTitle(root.querySelector('title')?.textContent ?? '');

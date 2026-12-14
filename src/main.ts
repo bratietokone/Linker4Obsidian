@@ -31,7 +31,11 @@ export default class LinkerPlugin extends Plugin {
     this.settings = normalizeSettings(saved);
     const titles = this.webTitleService = createWebTitleService();
     const conversion = new ConversionController(this.app, () => this.settings, titles);
-    this.addSettingTab(new LinkerSettingTab(this.app, this));
+    this.addSettingTab(new LinkerSettingTab(this.app, this, {
+      getLinkerSettings: () => this.settings,
+      refreshExternalLinkViews: () => this.refreshExternalLinkViews(),
+      saveSettings: () => this.saveSettings(),
+    }));
     const externalTranslate = (key: string, params: Record<string, string | number> = {}) =>
       tr(this.settings, key as TranslationKey, params);
     const externalLinks = getExternalEditorExtension(() => this.settings, externalTranslate);
@@ -92,12 +96,9 @@ export default class LinkerPlugin extends Plugin {
     }
     const ribbon = this.conversionRibbon;
     if (!ribbon) return;
-    // The host ribbon can override the generic visibility helper with its
-    // own layout styles. Hide only our element and relinquish the override
-    // when enabled, rather than forcing a display mode on Obsidian.
-    if (!this.settings.showConversionRibbon) ribbon.style.setProperty('display', 'none', 'important');
-    else if (ribbon.style.getPropertyValue('display') === 'none' &&
-      ribbon.style.getPropertyPriority('display') === 'important') ribbon.style.removeProperty('display');
+    // Scope the CSS override to our own ribbon. Re-enabling removes the
+    // class, allowing Obsidian to manage its normal ribbon layout.
+    ribbon.classList.toggle('linker-conversion-ribbon-hidden', !this.settings.showConversionRibbon);
   }
   refreshExternalLinkViews(): void { this.refreshExternalLinks(); }
   async saveSettings(): Promise<void> {

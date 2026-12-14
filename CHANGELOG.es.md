@@ -4,11 +4,28 @@
 
 Principales cambios de Linker4Obsidian.
 
-## Sin publicar — títulos de páginas web
+## [0.6.0] - 2026-12-14
 
-- Obtención opcional de títulos al pegar URL, comandos manuales de obtención y actualización y acciones configurables en el menú contextual.
-- Selección de categorías, progreso y vista previa confirmada en la conversión de la nota actual. La conversión de toda la bóveda y la importación automática no solicitan títulos.
-- Solicitudes nativas limitadas, caché en memoria, protección contra cambios obsoletos, cuatro idiomas y pruebas de regresión de escritorio.
+### Añadido
+- Obtención opcional de títulos al pegar URL, comandos de obtención y actualización y acciones configurables del menú contextual. Las acciones de red automáticas están desactivadas por defecto.
+- Botón lateral y comando de la nota actual con selección de categorías, progreso y vista previa confirmada.
+- Conversión local opcional de enlaces en notas Markdown nuevas, con un intervalo limitado para las escrituras iniciales del importador. Las notas existentes y las actualizaciones posteriores se procesan manualmente.
+- Pruebas aisladas de Obsidian de escritorio, del portapapeles nativo y detección automatizada de secretos.
+
+### Correcciones y mejoras
+- Los ajustes de YouTube distinguen la opción principal y la automática; desactivar la automatización conserva la conversión manual.
+- Enlaces externos Wiki y Markdown más estables en Live Preview, incluidos cambios de ajustes y vistas.
+- Validación reforzada de rutas y Electron: se rechazan URI de archivo remotas y archivos especiales, se comprueba la ruta canónica y los ejecutables conocidos se muestran en el gestor de archivos en vez de ejecutarse.
+- Protección de comentarios de Obsidian y HTML, código y otras regiones protegidas de Markdown.
+- Rechazo de vistas previas obsoletas, conservación de búferes abiertos, transacciones precisas y validación de ajustes sin cambiar las claves existentes.
+- Separación de módulos de conversión, editor, Markdown, ajustes, enlaces externos y títulos; más pruebas de regresión y rendimiento.
+- Auditorías de dependencias, comprobaciones de compilación reproducible y documentación actualizadas en los cuatro idiomas.
+
+### Privacidad y compatibilidad
+- Los títulos usan la API HTTP nativa de Obsidian, consultan directamente las URL de destino y usan una caché limitada en memoria. No se consultan al iniciar, convertir toda la bóveda o importar automáticamente. Sin telemetría.
+- La documentación describe los límites de DNS, redirecciones, cancelación y descarga, así como los riesgos de archivos externos.
+- Solo escritorio; Obsidian 1.8.7 sigue siendo la versión mínima. Se realizaron pruebas de aceptación de la base previa al lanzamiento en Fedora; Windows, macOS y la versión mínima no se volvieron a verificar independientemente.
+- Se mantienen el ID y los ajustes. El módulo de auditoría y limpieza de adjuntos no está incluido.
 
 ## [0.5.1] - 2026-10-23
 

@@ -23,8 +23,8 @@ From the root of your Linker checkout:
 
 The setup command runs npm ci against tests/e2e/package-lock.json, replacing
 only tests/e2e/node_modules/ with the locked E2E dependency tree.
-The normal E2E command builds the current checkout, stages main.js and
-manifest.json in tests/e2e/dist/build/, checks that the dependencies are
+The normal E2E command builds the current checkout, stages main.js, manifest.json and
+styles.css in tests/e2e/dist/build/, checks that the dependencies are
 already present at their required versions **without contacting npm**, and
 runs Vitest against a **temporary vault and temporary Obsidian user profile**.
 
@@ -195,7 +195,7 @@ set -e
 npm run build
 root=$(mktemp -d /tmp/linker-native-files.XXXXXXXX)
 mkdir -p "$root/vault/.obsidian/plugins/linker" "$root/external/Test folder"
-cp main.js manifest.json "$root/vault/.obsidian/plugins/linker/"
+cp main.js manifest.json styles.css "$root/vault/.obsidian/plugins/linker/"
 printf '[]\n' > "$root/vault/.obsidian/community-plugins.json"
 printf '# Native file smoke test\n\n' > "$root/vault/Test.md"
 printf 'Linker test fixture\n' > "$root/external/Sample file.txt"

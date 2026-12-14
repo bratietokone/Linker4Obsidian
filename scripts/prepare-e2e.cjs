@@ -9,6 +9,7 @@ const root = path.resolve(__dirname, '..');
 const output = path.join(root, 'tests', 'e2e', 'dist', 'build');
 const manifestPath = path.join(root, 'manifest.json');
 const bundlePath = path.join(root, 'main.js');
+const stylesPath = path.join(root, 'styles.css');
 
 if (!fs.existsSync(bundlePath)) {
   throw new Error('Missing main.js. Run npm run build before staging E2E tests.');
@@ -20,4 +21,5 @@ if (manifest.id !== 'linker') {
 fs.mkdirSync(output, { recursive: true });
 fs.copyFileSync(bundlePath, path.join(output, 'main.js'));
 fs.copyFileSync(manifestPath, path.join(output, 'manifest.json'));
+fs.copyFileSync(stylesPath, path.join(output, 'styles.css'));
 console.log('Staged Linker for E2E:', output);

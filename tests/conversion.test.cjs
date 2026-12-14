@@ -1,6 +1,7 @@
 'use strict';
 const assert = require('node:assert/strict');
 const Module = require('node:module');
+const { createMockRibbon } = require('./helpers/mock-ribbon.cjs');
 const commands = {}, notices = [];
 let modal, leaves = [], files = [], contents = new Map(), writes = [], beforeProcess = null, readError = false, lookup = null;
 class View {
@@ -50,7 +51,7 @@ class Plugin {
   registerEvent(){}
   register(){}
   addCommand(c){commands[c.id]=c;}
-  addRibbonIcon(){return {classList:{add(){}},style:{setProperty(){},getPropertyValue(){return '';},getPropertyPriority(){return '';},removeProperty(){}}};}
+  addRibbonIcon(){return createMockRibbon();}
 }
 const original = Module._load;
 Module._load = function(request,parent,isMain) {

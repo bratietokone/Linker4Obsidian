@@ -4,11 +4,28 @@
 
 All notable changes to Linker4Obsidian are documented here.
 
-## Unreleased — web page titles
+## [0.6.0] - 2026-12-14
 
-- Added optional title retrieval for pasted URLs, individual fetch and refresh commands, and configurable editor context-menu actions.
-- Extended the current-note conversion button and command with category selection, title retrieval progress and confirmed preview. Vault-wide and automatic import conversion never retrieve web titles.
-- Added bounded native HTTP requests, an in-memory cache, stale-edit protection, four-language UI and desktop regression coverage.
+### Added
+- Optional web page titles on paste, individual fetch and refresh commands, and configurable context-menu actions. Automatic network actions are off by default.
+- Shared current-note ribbon and command with category selection, title lookup progress and confirmed preview.
+- Optional local conversion of newly created Markdown notes, including a bounded window for initial importer writes. Established notes and later updates remain manual.
+- Isolated desktop Obsidian regression tests, native clipboard tests and automated secret scanning.
+
+### Fixed and improved
+- Corrected YouTube master and automatic embedding settings; disabling automation preserves manual conversion.
+- Stabilized external Wiki and Markdown links in Live Preview, including settings toggles and view changes.
+- Hardened external path validation and Electron integration: reject remote file URI hosts and special files, check canonical targets, and reveal known executables rather than launch them.
+- Protect Obsidian and HTML comments, code and other protected Markdown regions.
+- Reject stale previews, preserve open editor buffers, use precise editor transactions, and validate saved settings without changing existing keys.
+- Separated conversion, editor, Markdown, settings, external-link and web-title modules; expanded regression and performance checks.
+- Updated dependency audits, reproducible build checks and documentation in English, Russian, Spanish and Simplified Chinese.
+
+### Privacy and compatibility
+- Web titles use Obsidian's native HTTP API, contact destination URLs directly, and use only a bounded in-memory cache. Startup, vault-wide conversion and automatic imports never fetch titles. No telemetry.
+- Native API limitations (DNS, redirects, cancellation and download limits) and external-file risks are documented in the README and developer documentation.
+- Desktop only; minimum Obsidian version remains 1.8.7. Fedora desktop acceptance completed on the pre-release baseline; Windows, macOS and minimum-version behavior were not independently retested.
+- Existing plugin ID and settings are retained. The planned attachment audit and cleanup module is not included.
 
 ## [0.5.1] - 2026-10-23
 

@@ -4,7 +4,7 @@
 
 Plugin comunitario para la versión de escritorio de [Obsidian](https://obsidian.md/). Mantiene los enlaces a notas Markdown como enlaces Wiki normales e incrusta automáticamente los archivos adjuntos compatibles. También convierte URL de vídeos de YouTube en reproductores integrados.
 
-**Versión:** 0.5.1 · **Estado:** disponible en los plugins comunitarios de Obsidian · **Requisitos:** Obsidian 1.8.7 o superior (Windows, macOS y Linux de escritorio).
+**Versión:** 0.6.0 · **Estado:** disponible en los plugins comunitarios de Obsidian · **Requisitos:** Obsidian 1.8.7 o superior (Windows, macOS y Linux de escritorio).
 
 ## Funciones
 
@@ -13,7 +13,9 @@ Plugin comunitario para la versión de escritorio de [Obsidian](https://obsidian
 - Convierte URL independientes de YouTube (incluidos Shorts y `/live/`) en `![](URL)`.
 - Ofrece vista previa y confirmación antes de convertir enlaces de la nota actual o toda la bóveda.
 - Interfaz en modo automático (idioma de Obsidian), English, Русский, Español y 简体中文.
-- No requiere cuenta ni un servicio adicional. Las solicitudes de títulos en las compilaciones de desarrollo se describen más abajo.
+- Procesamiento opcional de notas Markdown nuevas, incluidas las escrituras iniciales del importador; botón de conversión de la nota actual.
+- Obtención opcional de títulos al pegar URL, comandos de obtención y actualización y vista previa de la nota actual.
+- No requiere cuenta ni un servicio adicional. Las solicitudes de red se describen más abajo.
 
 - **Archivos y carpetas externos:** crea enlaces Markdown `file:///` y Wiki `[[external:...]]` a archivos externos sin copiarlos a la bóveda.
 
@@ -37,7 +39,7 @@ Esta es la forma recomendada de instalar y recibir actualizaciones en Windows, m
 
 Para instalar una versión específica de GitHub o una compilación de prueba:
 
-1. Obtén `main.js` y `manifest.json` desde [GitHub Releases](https://github.com/bratietokone/Linker4Obsidian/releases) o desde el artefacto de CI de la rama. La versión **0.5.1 incluye dos archivos separados, no un ZIP**; algunas versiones anteriores sí tienen ZIP.
+1. Obtén `main.js`, `manifest.json` y `styles.css` desde [GitHub Releases](https://github.com/bratietokone/Linker4Obsidian/releases) o desde el artefacto de CI de la rama. La versión **0.6.0 incluye tres archivos separados, no un ZIP**; algunas versiones anteriores sí tienen ZIP.
 2. Abre la **carpeta de la bóveda** (no la instalación de Obsidian) y crea `.obsidian/plugins/linker/`.
 3. Copia ambos archivos sin cambiar sus nombres:
 
@@ -47,7 +49,8 @@ Para instalar una versión específica de GitHub o una compilación de prueba:
        └── plugins/
            └── linker/
                ├── main.js
-               └── manifest.json
+               ├── manifest.json
+               └── styles.css
    ```
 
 4. Reinicia Obsidian o recarga los plugins de la comunidad y activa **Linker**.
@@ -110,11 +113,13 @@ Los enlaces se abren en el modo de lectura o Live Preview mediante la aplicació
 - **YouTube:** pega la URL de un vídeo en una línea independiente y adecuada.
 - **Notas existentes:** abre la paleta de comandos (`Ctrl+P` / `Cmd+P`) y elige la conversión con vista previa para la nota actual o toda la bóveda.
 
+El botón lateral abre la misma vista previa que el comando de la nota actual. El procesamiento opcional de notas nuevas aplica reglas locales a los archivos Markdown nuevos y las escrituras iniciales del importador; las notas existentes y los cambios posteriores se procesan manualmente. No se solicitan títulos web en este proceso.
+
 Las incrustaciones intencionales se conservan. Se omiten bloques de código, código en línea, frontmatter YAML y líneas con comentarios HTML. **Haz una copia de seguridad antes de la conversión masiva.**
 
 **Configuración de YouTube:** **Activar la incrustación de YouTube** permite la conversión, incluidos los comandos de vista previa (`Ctrl+P` / `Cmd+P`). La opción anidada **Incrustar automáticamente al pegar y escribir** solo controla el procesamiento inmediato en el editor. Si se desactiva, los enlaces insertados permanecen intactos hasta usar un comando de conversión. Al desactivar el interruptor principal, se desactivan ambas formas. Se mantienen los ajustes guardados.
 
-## Títulos de páginas web (compilación de desarrollo, no publicados en 0.5.1)
+## Títulos de páginas web
 
 En **Ajustes → Linker → Títulos de páginas web** puedes configurar opciones independientes:
 
@@ -125,6 +130,8 @@ En **Ajustes → Linker → Títulos de páginas web** puedes configurar opcione
 **Red y privacidad:** al obtener un título, se envía una solicitud GET a la URL de destino (ruta y parámetros de consulta, sin fragmento) mediante Obsidian, sin un servicio de títulos externo. No solicites títulos de URL sensibles o firmadas si no deseas contactar con esos sitios. No hay telemetría ni caché persistente; los títulos obtenidos se guardan en memoria hasta 30 minutos. Si falla la solicitud, el enlace no cambia. El inicio, la conversión de toda la bóveda y la importación o sincronización automáticas nunca solicitan títulos. Se excluyen las direcciones IP y los nombres claramente locales, pero Obsidian controla el DNS y las redirecciones; no se garantiza el aislamiento de la red privada. La API nativa no permite cancelar una solicitud ya enviada ni limitar la descarga de antemano. Se limita el análisis a 2 MiB, tres solicitudes simultáneas por instancia del servicio y diez segundos de espera por solicitud iniciada. [Detalles técnicos](docs/WEB_LINK_TITLES.md).
 
 ## Limitaciones
+
+- Las pruebas de aceptación se realizaron en Obsidian de escritorio en Fedora; Windows, macOS y la versión mínima de Obsidian no se han vuelto a verificar independientemente para 0.6.0.
 
 - Las rutas externas son absolutas, específicas de cada equipo y pueden estar restringidas en entornos aislados como Flatpak.
 - Solo funciona en **Obsidian de escritorio**; no es compatible con la versión móvil.
@@ -149,17 +156,17 @@ GitHub Actions ejecuta las mismas comprobaciones.
 
 ## Desarrollo y aprobación de versiones
 
-**La versión estable actual es 0.5.1.** Las funciones previstas no se consideran publicadas.
+**La versión estable actual es 0.6.0.** Las funciones previstas no se consideran publicadas.
 
 1. **Debatir detalladamente cada etapa antes de implementarla:** alcance, riesgos, criterios de aceptación y posibles regresiones.
 2. Desarrollar en **una rama y solicitud de cambios independientes**. Ejecutar `npm ci`, `npm run validate`, `npm run typecheck`, `npm run lint`, `npm run build` y `npm test`. CI comprueba también que la compilación sea reproducible y proporciona un artefacto de prueba.
 3. El responsable prueba **localmente en Obsidian de escritorio** el artefacto y, cuando corresponda, compila desde el código fuente. Comprueba enlaces, adjuntos, YouTube y ajustes. Las incidencias se corrigen antes de continuar.
 4. **Solo después de aprobar expresamente la publicación**, actualizar `manifest.json` y `package.json` a la versión `X.Y.Z` acordada y añadir el CHANGELOG traducido. Un cambio de versión del manifiesto en `main` desencadena la publicación automáticamente: no se modifica antes de la aprobación.
-5. El workflow [Publish Linker release](https://github.com/bratietokone/Linker4Obsidian/actions/workflows/release.yml) valida, compila, prueba, acredita y publica GitHub Release `X.Y.Z` (sin `v`) con `main.js` y `manifest.json`. El archivo generado no se confirma en Git. No se sobrescriben versiones ya publicadas.
+5. El workflow [Publish Linker release](https://github.com/bratietokone/Linker4Obsidian/actions/workflows/release.yml) valida, compila, prueba, acredita y publica GitHub Release `X.Y.Z` (sin `v`) con `main.js`, `manifest.json` y `styles.css`. El archivo generado no se confirma en Git. No se sobrescriben versiones ya publicadas.
 
 **Pasar CI no constituye una autorización para publicar.** No se publican ramas de prueba ni se comienza otra etapa sin la conversación correspondiente.
 
-## Propuestas (aún no disponibles en 0.5.1)
+## Propuestas (aún no disponibles en 0.6.0)
 
 - **Correcciones y compatibilidad:** revisar las [advertencias de Obsidian Community (Issue #9)](https://github.com/bratietokone/Linker4Obsidian/issues/9), especialmente la seguridad de las rutas externas y Obsidian 1.8.7+.
 - **Auditoría de adjuntos:** analizar archivos de la bóveda, mostrar posibles adjuntos sin referencias, ofrecer vista previa, informes y exclusiones. El primer paso será **solo lectura**.

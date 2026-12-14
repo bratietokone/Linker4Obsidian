@@ -1,6 +1,7 @@
 'use strict';
 const assert = require('node:assert/strict');
 const Module = require('node:module');
+const { createMockRibbon } = require('./helpers/mock-ribbon.cjs');
 const { EditorState, StateField } = require('@codemirror/state');
 const mockEditorInfoField = StateField.define({create: () => ({file: activeFile}), update: value => value});
 const mockEvents = {};
@@ -10,6 +11,7 @@ let storedData = null;
 let settingTab;
 let updateCallback;
 let ribbonRegistrations = 0;
+let lastRibbon;
 const renderedSettings = [];
 class MockControl {
   setValue(value) { this.value = value; return this; }
@@ -41,7 +43,7 @@ class MockPlugin {
   registerEvent() {}
   register() {}
   addCommand(command) { commands[command.id] = command; }
-  addRibbonIcon() { ribbonRegistrations++; return {classList:{add(){}},style:{setProperty(){},getPropertyValue(){return '';},getPropertyPriority(){return '';},removeProperty(){}}}; }
+  addRibbonIcon() { ribbonRegistrations++; return lastRibbon = createMockRibbon(); }
 }
 class MockMarkdownView {}
 class MockSettingTab {
@@ -399,10 +401,17 @@ const app = {
     hiddenInstance.settings.showConversionRibbon = true;
     await hiddenInstance.saveSettings();
     assert.equal(ribbonRegistrations, registrationsBefore + 1);
+    const ribbon = lastRibbon;
+    assert.equal(ribbon.classList.contains('linker-conversion-ribbon'), true);
+    assert.equal(ribbon.classList.contains('linker-conversion-ribbon-hidden'), false);
     hiddenInstance.settings.showConversionRibbon = false;
     await hiddenInstance.saveSettings();
+    assert.equal(ribbon.classList.contains('linker-conversion-ribbon-hidden'), true);
     hiddenInstance.settings.showConversionRibbon = true;
     await hiddenInstance.saveSettings();
+    assert.equal(ribbon.classList.contains('linker-conversion-ribbon-hidden'), false);
+    assert.equal(ribbon.classList.contains('linker-conversion-ribbon'), true);
+    assert.equal(lastRibbon, ribbon);
     assert.equal(ribbonRegistrations, registrationsBefore + 1);
 
     for (const language of ['auto','en','ru','es','zh-CN']) {

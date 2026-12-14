@@ -201,4 +201,29 @@ bump or merge authorization implied.
 - Opt-in processing of newly created Markdown files after layout ready; no historical scan, no previous-content cache. Only pending new files respond to modify events during a 750 ms quiet window, bounded by 5 seconds. Existing-note changes require explicit conversion.
 - Serial processing uses `vault.process`, skips open notes and active manual conversion, rechecks identity/settings at write time, and avoids no-op writes. Rename/delete/disable/unload discard pending work. Late appends and skipped files can be processed with the ribbon.
 - Ribbon enabled by default; uses shared confirmation and stale-plan checks; reading view uses atomic disk processing only when uniquely open. Automatic YouTube processing respects both existing automatic switches. No Telegram Sync dependency.
-- Desktop and unit validation pending; real Telegram Sync manual verification remains necessary.
+- Runtime acceptance revision c0d168867dc18c88018a0267189e483e7c90f23c:
+  CI run 49255647282 passed. Isolated Fedora desktop E2E: 8/8 suites,
+  35/35 cases in 18.83 s, including new-note creation, immediate importer
+  writes, unchanged older notes, ribbon confirmation in source and reading
+  modes, and plugin reload with disabled ribbon. Earlier desktop failures
+  exposed ribbon visibility issues; the fix avoids registering a disabled
+  item at startup and reconciles the layout-ready state.
+- Maintainer confirmed all four manual ribbon checks: disabled at full
+  application startup, immediate enabling, enabled after full application
+  restart, and immediate disabling.
+- Telegram Sync's upstream `appendContentToNote` in
+  `src/utils/fsUtils.ts` was inspected: it reads existing content and uses
+  `vault.create` or `vault.modify`. A separate synthetic test folder in the
+  disposable vault reproduced these API operations with two PNG attachments.
+  The maintainer confirmed three passing checks: automatic embedding in
+  a newly created note, no automatic embedding in a later update to an
+  existing note, and no embedding when new-note processing is disabled.
+  The ribbon also converted the remaining link after displaying confirmation.
+- This validates the Obsidian API integration pattern, not a live Telegram
+  Sync session or compatibility with every upstream version. Telegram Sync
+  was not installed/configured for this test; no credentials or real
+  messages were used. The existing editor-based automatic conversion is
+  independent of the new-note toggle.
+- Fedora functional acceptance for this feature is complete. Actual
+  Telegram Sync integration, other platforms and minimum Obsidian version
+  remain unverified. No version bump, release or merge authorization implied.

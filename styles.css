@@ -2,3 +2,8 @@
 .linker-conversion-ribbon.linker-conversion-ribbon-hidden {
   display: none !important;
 }
+
+.linker-cleaner-preview-url {
+  overflow-wrap: anywhere;
+  user-select: text;
+}

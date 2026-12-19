@@ -59,9 +59,9 @@ describe('Link Cleaner in the isolated Obsidian vault', () => {
         const pending = document.body.textContent.includes('link cleaning actions are not connected yet');
         toggle('Enable link cleaning').click();
         await saved(v=>v.enabled,'Master switch was not saved');
-        toggle('All sites').click();
+        toggle('General tracking parameters').click();
         await saved(v=>v.disabledBuiltinIds.includes('tracking'),'Built-in change was not saved');
-        toggle('youtube.com, youtu.be').click();
+        toggle('YouTube tracking parameters').click();
         await saved(v=>v.disabledBuiltinIds.includes('youtube-share'),'YouTube change was not saved');
 
         fill(document,'Excluded domains','bad/domain');
@@ -83,6 +83,20 @@ describe('Link Cleaner in the isolated Obsidian vault', () => {
         fill(modal,'Remove parameters','*');
         button(modal,'Apply').click();
         ensure(ruleModal() && plugin.settings.cleaner.customRules.length===0,'Invalid pattern accepted');
+        fill(modal,'Domains','');
+        fill(modal,'Remove parameters','com, id');
+        fill(modal,'Test URL','https://example.com/?com=123&id=42');
+        ensure(label(modal).includes('applies to all sites'),'Missing global warning');
+        ensure(label(modal).includes('Potentially functional parameters'),'Missing functional warning');
+        ensure(label(modal.querySelector('.linker-cleaner-preview-url'))==='https://example.com/','Incorrect preview');
+        fill(modal,'Keep parameters','id');
+        ensure(label(modal.querySelector('.linker-cleaner-preview-url'))==='https://example.com/?id=42','Keep priority failed');
+        fill(modal,'Test URL','https://example.net/?com=123');
+        ensure(label(modal).includes('Excluded domain'),'Exclusion preview failed');
+        fill(modal,'Test URL','https://example.com/?token=demo&com=123');
+        ensure(label(modal).includes('Protected or ambiguous URL'),'Protected preview failed');
+        ensure(plugin.settings.cleaner.customRules.length===0,'Preview saved a draft');
+        fill(modal,'Domains','EXAMPLE.ORG');
         fill(modal,'Remove parameters','Ref, ref, campaign_*');
         fill(modal,'Keep parameters','id');
         button(modal,'Apply').click();

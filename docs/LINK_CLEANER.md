@@ -16,8 +16,14 @@ Custom options are typed internal inputs, not yet persisted user settings.
 Regression tests cover preservation, exclusions, overrides and idempotence.
 Further review of signed URLs and ambiguous encodings required before wiring.
 
+## Stage 2 — settings
+Persisted master switch defaults to off. Disabling retains all rules.
+Native settings section with per-rule toggles, exclusions and custom
+remove/keep rule editor, localized EN/RU/ES/zh-CN. Invalid custom scopes
+are rejected rather than widened. Actions are not connected yet; all
+future entry points must honor the master switch.
+
 ## Later stages
-- Validated persisted rules and localized native rule editor (EN/RU/ES/zh-CN).
 - Explicit command/context menu, exact destination edits and stale guards.
 - Opt-in paste coordination, preserving labels and existing automation.
 - Current-note and whole-vault previews; no implicit network or bulk writes.

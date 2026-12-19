@@ -2,6 +2,7 @@ import { App, Notice, PluginSettingTab, Setting, type Plugin } from 'obsidian';
 import type { ExternalFormat, ExternalOpenMode } from '../external-links/paths';
 import type { LanguagePreference, TranslationKey } from '../locales';
 import { tr } from '../locales/translate';
+import { renderCleanerSettings } from './cleaner';
 import { EXTENSIONS } from '../wiki-links/rules';
 import type { Behavior, Category, LinkerSettings } from './model';
 
@@ -13,7 +14,7 @@ interface SettingsHost {
 }
 
 export class LinkerSettingTab extends PluginSettingTab {
-  private activeSection: 'general' | 'external' = 'general';
+  private activeSection: 'general' | 'external' | 'cleaner' = 'general';
   constructor(app: App, plugin: Plugin, private readonly host: SettingsHost) { super(app, plugin); }
   display(): void {
     const { containerEl } = this;
@@ -30,7 +31,17 @@ export class LinkerSettingTab extends PluginSettingTab {
         btn.setButtonText(t('tabExternal'));
         if (this.activeSection === 'external') btn.setCta();
         btn.onClick(() => { this.activeSection = 'external'; this.display(); });
+      })
+      .addButton(btn => {
+        btn.setButtonText(t('cleanerTab'));
+        if (this.activeSection === 'cleaner') btn.setCta();
+        btn.onClick(() => { this.activeSection = 'cleaner'; this.display(); });
       });
+    if (this.activeSection === 'cleaner') {
+      renderCleanerSettings(this.app, containerEl, this.host.getLinkerSettings().cleaner, t,
+        () => this.host.saveSettings(), () => this.display());
+      return;
+    }
     if (this.activeSection === 'external') {
       new Setting(containerEl).setName(t('externalEnabled')).setDesc(t('externalEnabledDesc'))
         .addToggle(toggle => toggle.setValue(this.host.getLinkerSettings().externalEnabled).onChange(async value => {

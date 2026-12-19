@@ -104,6 +104,25 @@ export const EN = {
   externalMissing: "External path not found: {path}",
   externalOpenFailed: "Could not open the external file or folder.",
 
+  cleanerTab: "Link Cleaner",
+  cleanerEnabled: "Enable link cleaning",
+  cleanerEnabledDesc: "Master switch for all link cleaning actions. Rules are retained when disabled.",
+  cleanerPending: "Rule configuration only in this development build; link cleaning actions are not connected yet.",
+  cleanerBuiltin: "Built-in rules",
+  cleanerAllDomains: "All sites",
+  cleanerExcluded: "Excluded domains",
+  cleanerExcludedDesc: "Comma-separated domains and their subdomains. Exclusions take priority.",
+  cleanerCustom: "Custom rules",
+  cleanerRule: "Edit cleaning rule",
+  cleanerDomains: "Domains",
+  cleanerDomainsDesc: "Comma-separated domains. Leave empty for all sites.",
+  cleanerRemove: "Remove parameters",
+  cleanerKeep: "Keep parameters",
+  cleanerPatternsDesc: "Comma-separated names or prefixes ending in *. Keep rules take priority.",
+  cleanerInvalid: "Invalid domain or parameter pattern, or empty rule.",
+  cleanerEdit: "Edit",
+  cleanerDelete: "Delete",
+  cleanerAdd: "Add rule",
   apply: 'Apply'
 } as const;
 export type TranslationKey = keyof typeof EN;

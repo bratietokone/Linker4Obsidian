@@ -1,11 +1,14 @@
 import type { LanguagePreference } from '../locales';
 import type { ExternalFormat, ExternalOpenMode } from '../external-links/paths';
 
+import { normalizeCleanerSettings, type CleanerSettings } from '../web-links/cleaner/settings';
+
 export type Behavior = 'link' | 'embed';
 export type Category = 'markdown' | 'image' | 'pdf' | 'video' | 'audio' | 'other';
 type Rules = Record<Category, Behavior>;
 
 export interface LinkerSettings {
+  cleaner: CleanerSettings;
   language: LanguagePreference;
   externalEnabled: boolean;
   externalFormat: ExternalFormat;
@@ -24,6 +27,7 @@ export interface LinkerSettings {
 }
 
 const DEFAULT_SETTINGS: LinkerSettings = {
+  cleaner: normalizeCleanerSettings(null),
   language: 'auto',
   externalEnabled: true,
   externalFormat: 'markdown',
@@ -78,6 +82,7 @@ export function normalizeSettings(value: unknown): LinkerSettings {
     choice(own(rules, key), ['link', 'embed'], defaults.rules[key]);
   return {
     ...saved,
+    cleaner: normalizeCleanerSettings(own(saved, 'cleaner')),
     language: choice(own(saved, 'language'), ['auto', 'en', 'ru', 'es', 'zh-CN'], defaults.language),
     externalEnabled: booleanOr(own(saved, 'externalEnabled'), defaults.externalEnabled),
     externalFormat: choice(own(saved, 'externalFormat'), ['markdown', 'wiki'], defaults.externalFormat),

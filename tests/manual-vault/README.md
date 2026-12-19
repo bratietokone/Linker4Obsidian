@@ -1,0 +1,95 @@
+# Permanent Linker test workspace (dedicated Fedora VM)
+
+Use a synthetic vault, not your personal Obsidian vault. The workspace is
+separate from the isolated desktop E2E harness: manual edits can persist
+without influencing automatic test results.
+
+## First run and updates
+
+Close the permanent test vault before installing or resetting. From a clean
+checkout of the branch to test, with Node.js 22 and a graphical session:
+
+    npm ci --no-audit --no-fund
+    npm run test:e2e:setup
+    OBSIDIAN_E2E_VISIBLE=1 npm run test:workspace:run
+
+This runs validation, type checking, lint, build, all fast tests, E2E
+structural checks and the real desktop E2E suite. If all pass, it installs
+the compiled main.js, manifest.json and styles.css from that exact commit
+into the permanent test vault. The manifest's release version may still be
+0.6.0; use the build record and SHA-256 to identify a development build.
+No personal vault or previous temporary vault is changed. The E2E tests
+still create their own disposable vault and profile. Logs record the
+commit, commands, results and installed bundle hash in Reports; a failure
+stops installation and is recorded there. The E2E harness retains any
+failure screenshots/state dumps in tests/e2e/dist/integration-test-failures/.
+
+For an explicitly manual-only build, without rerunning the whole suite:
+
+    npm run test:workspace:prepare
+
+This builds and installs from a clean checkout. E2E is not claimed to pass.
+The setup refuses an existing unmarked Linker-Test directory and does not
+adopt or delete it. Do not copy the marker into an existing vault. If there
+is a conflict, inspect the existing directory and relocate it deliberately
+before creating a new workspace.
+
+Open exactly ~/Linker-Test/Vault via **Open folder as vault** in Obsidian.
+Trust only this synthetic vault. On the first run, enable Community plugins
+if prompted; check that Linker is enabled. Reopen the vault after every
+build installation (the development bundle has the same version as the
+released plugin until the release version bump). Start in Examples/00 Start.
+
+## Layout
+
+    ~/Linker-Test/
+      .linker-test-workspace
+      Vault/                 # the permanent Obsidian vault
+        .obsidian/plugins/linker/
+        Examples/            # generated notes and attachments
+      External/              # harmless fixtures outside the vault
+      Fixtures/<digest>/     # reference copies of generated inputs
+      Reports/               # run logs, build records, reset backups
+
+The authoritative fixture definitions and synthetic media assets live
+in tests/fixtures/ in the repository. The setup adds missing examples
+without overwriting edited examples, other notes, community-plugin choices
+or Linker's existing data.json. The reference copies are not used as mutable
+test inputs. The isolated automated tests use their own generated test cases;
+the cleaner settings/paste suite also imports the same cleaner note from
+the shared fixture module.
+
+After editing/performing bulk conversion, to restore the predefined examples:
+
+    npm run test:workspace:reset
+
+The previous Examples and External directory trees are moved into a new
+Reports/reset-* backup before regeneration. Notes elsewhere in the vault
+and all .obsidian settings are kept. Keep the vault closed during reset.
+This command never deletes another vault. If the operation is interrupted,
+inspect the backup, then rerun the setup to generate missing fixture files.
+
+## Manual acceptance checklist
+
+Record the Obsidian version, build revision and observed behavior in Reports.
+Use source mode and Reading View where relevant. Check changes before and
+after each preview; a cancellation must not rewrite the note.
+
+| Example | What to verify |
+| --- | --- |
+| 01 Attachments | Existing Wiki-links, named aliases and headings, PNG/WebP/SVG images, real PDF/audio/video, unknown extension, missing target and existing embed. With default rules, images/PDF/audio/video become embeds, Markdown notes and unknown extensions remain links. Change the rules, run preview, cancel, then apply. Confirm no duplicate embed marker and protected code unchanged. |
+| 02 Web titles | Automatic title handling is opt-in. Test enabled/disabled, manual fetch/refresh and current-note preview with consent; retain the manually titled link unless explicitly refreshing; invalid domain stays unchanged. Title requests are real network requests when enabled. Test YouTube master and automatic switches separately. |
+| 03 External links | Open Markdown and Wiki links, Unicode filename and folder. Try Insert link to external file/folder via native picker, cancel it, and verify both formats and the reveal mode. The missing file should show a notice. Reveal-only.txt contains plain text and has its executable bit set; it must only be revealed, never launched. |
+| 04 Link Cleaner | This development stage configures rules only. Open the Link Cleaner settings page. Master off by default, both built-ins enabled, exclusions/custom rule add/edit/cancel/delete, invalid input rejected, off/on and restart retain preferences. Try all four UI languages. Verify that tracked/signed URLs in the note are not silently changed yet. Future activation must add separate behavioral checks before release. |
+| 05 Protected text | Check frontmatter, code fences, inline code and comments against the conversion scope; only supported contexts may be changed. |
+| 06 Imported note template | Use a text editor to save the fenced body as a new Markdown file in the test vault while Obsidian is open. Compare Process new notes off and on with identical input, and verify that an existing note is not processed merely because the option changed. |
+| Entire vault | Run preview on the synthetic vault only, cancel and confirm no writes, then apply the selected changes. Restore examples with reset if needed. |
+| Persistence | Change settings, close/reopen the vault, confirm the settings remain, then run another build installation and verify persistence again. |
+
+Real clipboard shortcuts and the desktop shell/picker are not part of
+ordinary E2E. Native clipboard tests remain separate and opt-in: only after
+confirming Wayland VM isolation, shared clipboard disabled, no shared
+folders/personal credentials, and wl-clipboard installed, use the existing
+command documented in [desktop E2E](../e2e/README.md). Never automate actual
+OS paste against an everyday user session. The picker and native shell
+checks stay manual, using only the External fixture directory.

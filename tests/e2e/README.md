@@ -5,6 +5,12 @@ They cover Linker activation, native settings, Wiki-link conversion,
 automatic/manual YouTube behavior, external-link dialogs and Reading View,
 trusted keyboard input, plugin lifecycle, and controlled paste-event fixtures.
 
+## Permanent VM test workspace
+
+For repeatable manual checks and a single command that runs the fast checks
+and ordinary isolated E2E suite, see [the permanent test workspace](../manual-vault/README.md).
+The persistent manual vault is never used as the automated E2E target.
+
 ## Requirements
 
 - Fedora desktop session (Wayland or X11); use your **normal user**, not sudo.

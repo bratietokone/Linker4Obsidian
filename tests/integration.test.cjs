@@ -364,6 +364,7 @@ const app = {
     // the pure normalizer. None of these loads may rewrite the stored data.
     const { normalizeSettings, transformText } = require('../main.js').__test;
     const expectedDefaults = {
+      cleaner: {enabled:false,disabledBuiltinIds:[],excludedDomains:[],customRules:[]},
       language: 'auto', externalEnabled: true, externalFormat: 'markdown',
       externalOpenMode: 'open', automaticWiki: true, automaticWebTitles:false, currentNoteWebTitles:false, webTitleContextMenu:true, processNewNotes:false, showConversionRibbon:true, automaticYouTube: true,
       pasteYouTube: true,
@@ -382,6 +383,7 @@ const app = {
     }
 
     const valid = {
+      cleaner: {enabled:true,disabledBuiltinIds:['tracking'],excludedDomains:['example.com'],customRules:[{id:'custom-1',domains:['example.org'],remove:['ref'],keep:['id']}]},
       language: 'zh-CN', externalEnabled: false, externalFormat: 'wiki',
       externalOpenMode: 'reveal', automaticWiki: false, automaticWebTitles:true, currentNoteWebTitles:true, webTitleContextMenu:false, processNewNotes:true, showConversionRibbon:false, automaticYouTube: false,
       pasteYouTube: true, rules: {markdown:'embed',image:'link',pdf:'link',video:'link',audio:'link',other:'embed'},
@@ -413,6 +415,13 @@ const app = {
     assert.equal(ribbon.classList.contains('linker-conversion-ribbon'), true);
     assert.equal(lastRibbon, ribbon);
     assert.equal(ribbonRegistrations, registrationsBefore + 1);
+    assert.deepEqual(storedData.cleaner, valid.cleaner);
+    hiddenInstance.settings.cleaner.enabled = false;
+    await hiddenInstance.saveSettings();
+    const cleanerReload = new Linker();
+    cleanerReload.app = app;
+    await cleanerReload.onload();
+    assert.deepEqual(cleanerReload.settings.cleaner, {...valid.cleaner, enabled:false});
 
     for (const language of ['auto','en','ru','es','zh-CN']) {
       assert.equal(normalizeSettings({language}).language, language);

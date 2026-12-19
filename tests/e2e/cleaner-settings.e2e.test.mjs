@@ -1,0 +1,186 @@
+import { describe, expect, it } from 'vitest';
+import { evalInObsidian } from 'obsidian-integration-testing';
+import { getTemporaryVault } from 'obsidian-integration-testing/vitest-global-setup-plugin';
+import fixture from '../fixtures/test-vault.cjs';
+
+describe('Link Cleaner in the isolated Obsidian vault', () => {
+  const vault = getTemporaryVault();
+  const run = (callback, input = {}) => evalInObsidian({vaultPath:vault.path, callback, input});
+
+  it('saves master and built-in switches, validates rules, and restores them on plugin reload', async () => {
+    const result = await run(async ({app, lib:{waitUntil}}) => {
+      let plugin = app.plugins.plugins.linker;
+      const previous = JSON.parse(JSON.stringify(plugin.settings.cleaner));
+      const language = plugin.settings.language;
+      const baseline = {enabled:false,disabledBuiltinIds:[],excludedDomains:[],customRules:[]};
+      const ensure = (value, message) => {
+        if (!value) throw new Error(message);
+        return value;
+      };
+      const label = el => el.textContent?.trim();
+      const button = (scope, text) => ensure([...scope.querySelectorAll('button')]
+        .find(el=>label(el)===text), 'Missing button: ' + text);
+      const row = (scope, text) => ensure([...scope.querySelectorAll('.setting-item')]
+        .find(el=>label(el.querySelector('.setting-item-name') ?? el)===text), 'Missing setting: ' + text);
+      const toggle = text => ensure(row(document,text).querySelector('.checkbox-container'), 'Missing toggle: ' + text);
+      const fill = (scope, text, value) => {
+        const input = ensure(row(scope,text).querySelector('input[type="text"]'), 'Missing input: ' + text);
+        input.value = value;
+        input.dispatchEvent(new Event('input',{bubbles:true}));
+      };
+      const ruleModal = () => [...document.querySelectorAll('.modal')]
+        .find(el=>el.querySelector('h2')?.textContent?.trim()==='Edit cleaning rule');
+      const awaitModal = async () => {
+        await waitUntil({message:'Rule editor did not appear',predicate:()=>Boolean(ruleModal())});
+        return ruleModal();
+      };
+      const awaitClosed = () => waitUntil({message:'Rule editor remained open',predicate:()=>!ruleModal()});
+      const saved = async (predicate, message) => {
+        for (let i=0;i<60;i++) {
+          const value = (await plugin.loadData())?.cleaner;
+          if (value && predicate(value)) return;
+          await new Promise(resolve=>setTimeout(resolve,50));
+        }
+        throw new Error(message);
+      };
+      const open = async () => {
+        app.setting.open();
+        app.setting.openTabById('linker');
+        button(document,'Link Cleaner').click();
+        await waitUntil({message:'Cleaner settings not visible',
+          predicate:()=>[...document.querySelectorAll('.setting-item-name')].some(el=>label(el)==='Enable link cleaning')});
+      };
+      try {
+        plugin.settings.language = 'en';
+        plugin.settings.cleaner = baseline;
+        await plugin.saveSettings();
+        await open();
+        const initiallyOff = !toggle('Enable link cleaning').classList.contains('is-enabled');
+        const pending = document.body.textContent.includes('link cleaning actions are not connected yet');
+        toggle('Enable link cleaning').click();
+        await saved(v=>v.enabled,'Master switch was not saved');
+        toggle('All sites').click();
+        await saved(v=>v.disabledBuiltinIds.includes('tracking'),'Built-in change was not saved');
+        toggle('youtube.com, youtu.be').click();
+        await saved(v=>v.disabledBuiltinIds.includes('youtube-share'),'YouTube change was not saved');
+
+        fill(document,'Excluded domains','bad/domain');
+        button(row(document,'Excluded domains'),'Apply').click();
+        await waitUntil({message:'Invalid exclusion was not rejected',
+          predicate:()=>[...document.querySelectorAll('.notice')].some(el=>label(el)?.includes('Invalid domain'))});
+        ensure(plugin.settings.cleaner.excludedDomains.length===0,'Invalid exclusion saved');
+        fill(document,'Excluded domains',' Example.NET, example.net ');
+        button(row(document,'Excluded domains'),'Apply').click();
+        await saved(v=>JSON.stringify(v.excludedDomains)==='["example.net"]','Exclusion was not normalized and saved');
+
+        button(document,'Add rule').click();
+        let modal = await awaitModal();
+        fill(modal,'Domains','bad/domain');
+        fill(modal,'Remove parameters','ref');
+        button(modal,'Apply').click();
+        ensure(ruleModal() && plugin.settings.cleaner.customRules.length===0,'Invalid rule accepted');
+        fill(modal,'Domains','EXAMPLE.ORG');
+        fill(modal,'Remove parameters','*');
+        button(modal,'Apply').click();
+        ensure(ruleModal() && plugin.settings.cleaner.customRules.length===0,'Invalid pattern accepted');
+        fill(modal,'Remove parameters','Ref, ref, campaign_*');
+        fill(modal,'Keep parameters','id');
+        button(modal,'Apply').click();
+        await awaitClosed();
+        await saved(v=>v.customRules.length===1,'Custom rule not saved');
+
+        button(row(document,'example.org'),'Edit').click();
+        modal = await awaitModal();
+        fill(modal,'Remove parameters','cancelled');
+        button(modal,'Cancel').click();
+        await awaitClosed();
+        toggle('Enable link cleaning').click();
+        await saved(v=>!v.enabled,'Disabled master was not saved');
+
+        app.setting.close();
+        await app.plugins.disablePlugin('linker');
+        await app.plugins.enablePlugin('linker');
+        plugin = ensure(app.plugins.plugins.linker,'Could not reload Linker');
+        const restored = JSON.parse(JSON.stringify(plugin.settings.cleaner));
+        await open();
+        const offAfterReload = !toggle('Enable link cleaning').classList.contains('is-enabled');
+        button(row(document,'example.org'),'Delete').click();
+        await saved(v=>v.customRules.length===0,'Rule deletion was not saved');
+        return {initiallyOff,pending,restored,offAfterReload,deleted:plugin.settings.cleaner.customRules.length===0};
+      } finally {
+        if (ruleModal()) button(ruleModal(),'Cancel').click();
+        app.setting.close();
+        if (!app.plugins.plugins.linker) await app.plugins.enablePlugin('linker');
+        plugin = app.plugins.plugins.linker;
+        plugin.settings.cleaner = previous;
+        plugin.settings.language = language;
+        await plugin.saveSettings();
+      }
+    });
+    expect(result).toEqual({initiallyOff:true,pending:true,offAfterReload:true,deleted:true,
+      restored:{enabled:false,disabledBuiltinIds:['tracking','youtube-share'],
+        excludedDomains:['example.net'],customRules:[{id:'custom-1',domains:['example.org'],
+          remove:['ref','campaign_*'],keep:['id']}]}});
+  });
+
+  it.each([
+    ['en','Link Cleaner','Enable link cleaning'],
+    ['ru','Очистка ссылок','Включить очистку ссылок'],
+    ['es','Limpieza de enlaces','Activar limpieza de enlaces'],
+    ['zh-CN','链接清理','启用链接清理']
+  ])('shows the section and master switch in %s', async (language, section, master) => {
+    const found = await run(async ({app, language, section, master}) => {
+      const plugin = app.plugins.plugins.linker;
+      const previous = plugin.settings.language;
+      try {
+        plugin.settings.language = language;
+        await plugin.saveSettings();
+        app.setting.open();
+        app.setting.openTabById('linker');
+        const tab = [...document.querySelectorAll('.modal button')].find(el=>el.textContent?.trim()===section);
+        if (!tab) return false;
+        tab.click();
+        return [...document.querySelectorAll('.setting-item')].some(el=>
+          el.querySelector('.setting-item-name')?.textContent?.trim()===master &&
+          Boolean(el.querySelector('.checkbox-container')));
+      } finally {
+        app.setting.close();
+        plugin.settings.language = previous;
+        await plugin.saveSettings();
+      }
+    }, {language, section, master});
+    expect(found).toBe(true);
+  });
+
+  it('does not silently clean the shared manual fixture or intercept a tracked URL yet', async () => {
+    const result = await run(async ({app,obsidianModule,note,url}) => {
+      const plugin=app.plugins.plugins.linker;
+      const previous={...plugin.settings,cleaner:JSON.parse(JSON.stringify(plugin.settings.cleaner))};
+      let file, leaf;
+      try {
+        Object.assign(plugin.settings,{automaticWiki:false,automaticYouTube:false,
+          automaticWebTitles:false,currentNoteWebTitles:false,processNewNotes:false});
+        plugin.settings.cleaner={enabled:true,disabledBuiltinIds:[],excludedDomains:[],customRules:[]};
+        await plugin.saveSettings();
+        file=await app.vault.create('e2e-cleaner-shared-fixture.md',note);
+        leaf=app.workspace.getLeaf(false);
+        await leaf.openFile(file);
+        const view=leaf.view;
+        if (!(view instanceof obsidianModule.MarkdownView)) throw new Error('No Markdown editor');
+        await view.setState({...view.getState(),file:file.path,mode:'source'},{history:false});
+        view.editor.focus();
+        const transfer=new DataTransfer();
+        transfer.setData('text/plain',url);
+        const event=new ClipboardEvent('paste',{clipboardData:transfer,bubbles:true,cancelable:true});
+        app.workspace.trigger('editor-paste',event,view.editor,view);
+        return {content:view.editor.getValue(),prevented:event.defaultPrevented};
+      } finally {
+        if (leaf && file && leaf.view.file?.path===file.path) leaf.detach();
+        if (file) await app.vault.delete(file);
+        Object.assign(plugin.settings,previous);
+        await plugin.saveSettings();
+      }
+    },{note:fixture.cleanerNote,url:fixture.trackedUrl});
+    expect(result).toEqual({content:fixture.cleanerNote,prevented:false});
+  });
+});

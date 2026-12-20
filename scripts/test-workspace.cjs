@@ -136,9 +136,9 @@ function prepare(root, source, revision) {
   return record;
 }
 
-// The ordinary E2E suite performs vault-wide writes in a disposable vault.
-// This additional smoke test opens the actual permanent vault, with an
-// independent Obsidian configuration and one owned test note.
+// All desktop suites use the real permanent vault in workspace mode.
+// Protect the existing files, isolate test configuration and fixture notes,
+// and retain a backup if any out-of-scope change is detected.
 function snapshotVault(vault) {
   const entries = [];
   function walk(dir, prefix = '') {
@@ -164,6 +164,15 @@ function createPermanentSmoke(root, source) {
   const build = readBuild(source);
   const savedPath = contained(root, 'Linker-Test/.obsidian/plugins/linker/data.json', false);
   const saved = savedPath && regular(savedPath) ? fs.readFileSync(savedPath) : null;
+  if (fs.readdirSync(vault).some(name => /^(?:\.obsidian-linker-e2e-|Linker-E2E-)/.test(name)))
+    throw new Error('Previous E2E session artifacts found; inspect them before starting another run.');
+  const backup = fs.mkdtempSync(path.join(root, 'Reports', 'e2e-backup-'));
+  const backupIdentity = fs.lstatSync(backup);
+  // Keep the original contents in a private recovery copy until the final
+  // byte-for-byte preservation check succeeds. Never restore over a changed file.
+  fs.cpSync(vault, path.join(backup, 'original'), {recursive:true, preserveTimestamps:true, errorOnExist:true, force:false});
+  if (snapshotVault(path.join(backup, 'original')) !== before)
+    throw new Error('Recovery copy mismatch: ' + backup);
   const owned = [];
   function temporary(prefix) {
     const target = fs.mkdtempSync(path.join(vault, prefix));
@@ -180,7 +189,11 @@ function createPermanentSmoke(root, source) {
     }
     owned.length = 0;
     if (snapshotVault(vault) !== before)
-      throw new Error('Permanent vault changed outside smoke fixtures; inspect it before installing.');
+      throw new Error('Permanent vault changed outside smoke fixtures; recovery copy: ' + backup);
+    const backupInfo = stat(backup);
+    if (!backupInfo || !backupInfo.isDirectory() || backupInfo.dev !== backupIdentity.dev || backupInfo.ino !== backupIdentity.ino)
+      throw new Error('Recovery copy identity changed; refusing cleanup: ' + backup);
+    fs.rmSync(backup, {recursive:true});
   }
   try {
     const config = temporary('.obsidian-linker-e2e-');
@@ -193,6 +206,7 @@ function createPermanentSmoke(root, source) {
     return {
       vault, configDirectory:path.basename(config),
       notePath:path.basename(notes) + '/Smoke.md',
+      backup,
       sha256:Object.fromEntries(artifacts.map(name => [name, hash(build[name])])),
       cleanup
     };
@@ -249,16 +263,24 @@ async function runTests(root) {
   try {
     log('Commit: ' + commit + '\nNode: ' + process.version + '\n');
     seed(root);
-    for (const task of ['validate','typecheck','lint','build','test','test:e2e:check','test:e2e'])
-      await run('npm', task === 'test' ? ['test'] : ['run', task],
-        task === 'test:e2e' ? {...process.env, OBSIDIAN_E2E_VISIBLE:'0'} : process.env);
+    for (const task of ['validate','typecheck','lint','build','test','test:e2e:check'])
+      await run('npm', task === 'test' ? ['test'] : ['run', task]);
     // Publish the exact successful checkout's fresh bundle only after tests pass.
     if (revision() !== commit) throw new Error('Checkout changed during verification.');
     const smoke = createPermanentSmoke(root, repo);
     try {
-      log('\nPermanent vault smoke: ' + smoke.vault + '\n');
-      await run(process.execPath, [path.join(repo, 'tests/e2e/permanent-workspace.mjs'),
-        smoke.vault, smoke.configDirectory, smoke.notePath]);
+      log('\nPermanent vault for ALL desktop E2E suites: ' + smoke.vault + '\n');
+      log('Recovery copy until integrity check: ' + smoke.backup + '\n');
+      await run('npm', ['run', 'test:e2e'], {...process.env,
+        LINKER_E2E_VAULT:smoke.vault,
+        LINKER_E2E_CONFIG:smoke.configDirectory,
+        LINKER_E2E_NOTE:smoke.notePath
+      });
+      const receipt = path.join(smoke.vault,path.dirname(smoke.notePath),'.verified-target.json');
+      if (!regular(receipt)) throw new Error('Missing permanent-vault E2E setup receipt; installation refused.');
+      const target = JSON.parse(fs.readFileSync(receipt,'utf8'));
+      if (target.vault !== smoke.vault || target.config !== smoke.configDirectory)
+        throw new Error('E2E target did not match the permanent vault.');
     } finally {
       smoke.cleanup();
     }
@@ -266,7 +288,7 @@ async function runTests(root) {
     if (revision() !== commit) throw new Error('Checkout changed during verification.');
     const currentBuild = readBuild(repo);
     for (const name of artifacts)
-      if (hash(currentBuild[name]) !== smoke.sha256[name]) throw new Error('Build changed after smoke test: ' + name);
+      if (hash(currentBuild[name]) !== smoke.sha256[name]) throw new Error('Build changed after desktop E2E: ' + name);
     const installed = prepare(root, repo, commit);
     log('\nInstalled vault: ' + installed.vault + '\nInstalled build SHA-256: ' + installed.sha256['main.js'] + '\nPASS\n');
   } catch (error) {

@@ -1,14 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { evalInObsidian } from 'obsidian-integration-testing';
-import { getTemporaryVault } from 'obsidian-integration-testing/vitest-global-setup-plugin';
+import { evalInObsidian, getTestVault } from './test-vault.mjs';
 
 describe('Manual Link Cleaner in Obsidian', () => {
-  const vault = getTemporaryVault();
+  const vault = getTestVault();
 
   it('cleans one URL through the command and context menu, without rewriting its label or triggering other automation', async () => {
     const result = await evalInObsidian({
       vaultPath: vault.path,
-      callback: async ({app, obsidianModule, lib:{waitUntil}}) => {
+      callback: async ({app, fixturePrefix, obsidianModule, lib:{waitUntil}}) => {
         const plugin = app.plugins.plugins.linker;
         const previous = {...plugin.settings};
         const service = plugin.webTitleService, originalRequest = service.request;
@@ -31,7 +30,7 @@ describe('Manual Link Cleaner in Obsidian', () => {
             pasteYouTube:true, automaticWebTitles:false, currentNoteWebTitles:false, processNewNotes:false,
             cleaner:{enabled:false,disabledBuiltinIds:[],excludedDomains:[],customRules:[]} });
           await plugin.saveSettings();
-          file = await app.vault.create('e2e-manual-cleaner.md',original);
+          file = await app.vault.create(fixturePrefix + 'e2e-manual-cleaner.md',original);
           leaf = app.workspace.getLeaf('tab');
           await leaf.openFile(file);
           const view = leaf.view;

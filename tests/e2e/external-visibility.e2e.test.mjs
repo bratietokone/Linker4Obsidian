@@ -1,16 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { evalInObsidian } from 'obsidian-integration-testing';
-import { getTemporaryVault } from 'obsidian-integration-testing/vitest-global-setup-plugin';
+import { evalInObsidian, getTestVault } from './test-vault.mjs';
 
 // Regression for multiple local links disappearing in Live Preview while
 // the same document remains intact in Reading View. No real files or shell
 // launches: only synthetic paths and real Obsidian editor/DOM transitions.
 describe('Linker: multi-link Live Preview visibility', () => {
-  const vault = getTemporaryVault();
+  const vault = getTestVault();
   it('keeps all four external links visible across cursor and mode changes', async () => {
     const result = await evalInObsidian({
       vaultPath:vault.path,
-      callback:async ({app,obsidianModule,lib:{waitUntil}})=>{
+      callback:async ({app, fixturePrefix,obsidianModule,lib:{waitUntil}})=>{
         const plugin=app.plugins.plugins.linker;
         const previous={...plugin.settings};
         Object.assign(plugin.settings,{
@@ -24,8 +23,8 @@ describe('Linker: multi-link Live Preview visibility', () => {
           '[Reveal-only.txt](<file:///tmp/linker-visibility/Reveal-only.txt>)','',
           'Ordinary text'
         ].join('\n');
-        const file=await app.vault.create('e2e-live-preview-visibility.md',source);
-        const other=await app.vault.create('e2e-live-preview-other.md','Other fixture');
+        const file=await app.vault.create(fixturePrefix + 'e2e-live-preview-visibility.md',source);
+        const other=await app.vault.create(fixturePrefix + 'e2e-live-preview-other.md','Other fixture');
         const leaf=app.workspace.getLeaf('tab');
         const failures=[];
         let expected=source;
@@ -130,7 +129,7 @@ describe('Linker: multi-link Live Preview visibility', () => {
   it('restores clickable widgets when scrolling long notes and switching tabs', async () => {
     const result=await evalInObsidian({
       vaultPath:vault.path,
-      callback:async ({app,obsidianModule,lib:{waitUntil}})=>{
+      callback:async ({app, fixturePrefix,obsidianModule,lib:{waitUntil}})=>{
         const plugin=app.plugins.plugins.linker;
         const previous={...plugin.settings};
         Object.assign(plugin.settings,{
@@ -163,7 +162,7 @@ describe('Linker: multi-link Live Preview visibility', () => {
         try {
           for (const id of ['a','b']) {
             const fixture=makeFixture(id);
-            const file=await app.vault.create('e2e-link-scroll-'+id+'.md',fixture.source);
+            const file=await app.vault.create(fixturePrefix + 'e2e-link-scroll-'+id+'.md',fixture.source);
             fixtures.push({...fixture,file});
             const leaf=app.workspace.getLeaf('tab');
             leaves.push(leaf);

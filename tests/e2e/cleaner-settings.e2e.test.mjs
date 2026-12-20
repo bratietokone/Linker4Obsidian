@@ -1,10 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { evalInObsidian } from 'obsidian-integration-testing';
-import { getTemporaryVault } from 'obsidian-integration-testing/vitest-global-setup-plugin';
+import { evalInObsidian, getTestVault } from './test-vault.mjs';
 import fixture from '../fixtures/test-vault.cjs';
 
-describe('Link Cleaner in the isolated Obsidian vault', () => {
-  const vault = getTemporaryVault();
+describe('Link Cleaner in the selected Obsidian test vault', () => {
+  const vault = getTestVault();
   const run = (callback, input = {}) => evalInObsidian({vaultPath:vault.path, callback, input});
 
   it('saves master and built-in switches, validates rules, and restores them on plugin reload', async () => {
@@ -236,7 +235,7 @@ describe('Link Cleaner in the isolated Obsidian vault', () => {
   });
 
   it('does not silently clean the shared manual fixture or intercept a tracked URL', async () => {
-    const result = await run(async ({app,obsidianModule,note,url}) => {
+    const result = await run(async ({app, fixturePrefix,obsidianModule,note,url}) => {
       const plugin=app.plugins.plugins.linker;
       const previous={...plugin.settings,cleaner:JSON.parse(JSON.stringify(plugin.settings.cleaner))};
       let file, leaf;
@@ -245,7 +244,7 @@ describe('Link Cleaner in the isolated Obsidian vault', () => {
           automaticWebTitles:false,currentNoteWebTitles:false,processNewNotes:false});
         plugin.settings.cleaner={enabled:true,disabledBuiltinIds:[],excludedDomains:[],customRules:[]};
         await plugin.saveSettings();
-        file=await app.vault.create('e2e-cleaner-shared-fixture.md',note);
+        file=await app.vault.create(fixturePrefix + 'e2e-cleaner-shared-fixture.md',note);
         leaf=app.workspace.getLeaf(false);
         await leaf.openFile(file);
         const view=leaf.view;

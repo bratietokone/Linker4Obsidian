@@ -1,18 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { evalInObsidian } from 'obsidian-integration-testing';
-import { getTemporaryVault } from 'obsidian-integration-testing/vitest-global-setup-plugin';
+import { evalInObsidian, getTestVault } from './test-vault.mjs';
 
 describe('Linker: new notes and current-note ribbon', () => {
-  const vault = getTemporaryVault();
+  const vault = getTestVault();
   it('converts only newly created notes, including an immediate importer append', async () => {
     const result = await evalInObsidian({
       vaultPath:vault.path,
-      callback:async ({app})=>{
+      callback:async ({app, fixturePrefix})=>{
         const plugin=app.plugins.plugins.linker;
         const previous={...plugin.settings,rules:{...plugin.settings.rules}};
         const files=[];
         const create=async(name,text)=>{
-          const file=await app.vault.create('e2e-new-note-'+name+'.md',text);
+          const file=await app.vault.create(fixturePrefix + 'e2e-new-note-'+name+'.md',text);
           files.push(file);
           return file;
         };
@@ -62,7 +61,7 @@ describe('Linker: new notes and current-note ribbon', () => {
   it.each(['source','preview'])('uses the ribbon confirmation in %s mode', async mode => {
     const result=await evalInObsidian({
       vaultPath:vault.path,input:{mode},
-      callback:async ({app,obsidianModule,lib:{waitUntil},mode})=>{
+      callback:async ({app, fixturePrefix,obsidianModule,lib:{waitUntil},mode})=>{
         const plugin=app.plugins.plugins.linker;
         const previous={...plugin.settings,rules:{...plugin.settings.rules}};
         const raw='[[ribbon.linkernewfixture]]';
@@ -72,7 +71,7 @@ describe('Linker: new notes and current-note ribbon', () => {
             automaticWiki:true,automaticYouTube:false,additionalEmbedExtensions:'linkernewfixture',
             additionalLinkExtensions:''});
           await plugin.saveSettings();
-          file=await app.vault.create('e2e-ribbon-'+mode+'.md',raw);
+          file=await app.vault.create(fixturePrefix + 'e2e-ribbon-'+mode+'.md',raw);
           leaf=app.workspace.getLeaf('tab');
           await leaf.openFile(file);
           const view=leaf.view;

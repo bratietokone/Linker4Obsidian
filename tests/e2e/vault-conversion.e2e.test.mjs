@@ -1,16 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { evalInObsidian } from 'obsidian-integration-testing';
-import { getTemporaryVault } from 'obsidian-integration-testing/vitest-global-setup-plugin';
+import { evalInObsidian, getTestVault } from './test-vault.mjs';
 
-// The harness owns a disposable vault. Only our unique attachment extension
+// The harness owns the test instance. Only our unique attachment extension
 // is eligible for conversion, regardless of other suites' fixture notes.
 describe('Linker: confirmed whole-vault conversion', () => {
-  const vault = getTemporaryVault();
+  const vault = getTestVault();
   it.each(['apply', 'cancel', 'stale'])('%s protects the expected notes', async mode => {
     const result = await evalInObsidian({
       vaultPath: vault.path,
       input: {mode},
-      callback: async ({app, obsidianModule, lib:{waitUntil}, mode}) => {
+      callback: async ({app, fixturePrefix, obsidianModule, lib:{waitUntil}, mode}) => {
         const plugin = app.plugins.plugins.linker;
         const previous = {...plugin.settings, rules:{...plugin.settings.rules}};
         const extension = 'linkerbulkfixture';
@@ -29,7 +28,7 @@ describe('Linker: confirmed whole-vault conversion', () => {
             rules:{markdown:'link',image:'link',pdf:'link',video:'link',audio:'link',other:'link'}
           });
           const create = async (name,text) => {
-            const file = await app.vault.create(prefix+name+'.md',text);
+            const file = await app.vault.create(fixturePrefix + prefix+name+'.md',text);
             fixtures.push(file);
             return file;
           };

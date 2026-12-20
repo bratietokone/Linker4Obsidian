@@ -1,12 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { evalInObsidian } from 'obsidian-integration-testing';
-import { getTemporaryVault } from 'obsidian-integration-testing/vitest-global-setup-plugin';
+import { evalInObsidian, getTestVault } from './test-vault.mjs';
 
 const VIDEO = 'https://youtu.be/dQw4w9WgXcQ';
 const EMBED = '![](https://www.youtube.com/watch?v=dQw4w9WgXcQ)';
 
-describe('Linker in a real Obsidian (isolated vault)', () => {
-  const vault = getTemporaryVault();
+describe('Linker in a real Obsidian (test vault)', () => {
+  const vault = getTestVault();
   const run = (callback, input = {}) => evalInObsidian({
     vaultPath: vault.path, callback, input
   });
@@ -72,12 +71,12 @@ describe('Linker in a real Obsidian (isolated vault)', () => {
   });
 
   it('converts an inserted Wiki image link in the real editor', async () => {
-    const content = await run(async ({ app, obsidianModule }) => {
+    const content = await run(async ({ app, fixturePrefix, obsidianModule }) => {
       const plugin = app.plugins.plugins.linker;
       plugin.settings.automaticWiki = true;
       plugin.settings.automaticYouTube = false;
       await plugin.saveSettings();
-      const file = await app.vault.create('e2e-wiki.md', '');
+      const file = await app.vault.create(fixturePrefix + 'e2e-wiki.md', '');
       await app.workspace.getLeaf(false).openFile(file);
       const view = app.workspace.getActiveViewOfType(obsidianModule.MarkdownView);
       if (!view) throw new Error('No active Markdown editor');
@@ -90,13 +89,13 @@ describe('Linker in a real Obsidian (isolated vault)', () => {
   });
 
   it('does not automatically embed when the automatic YouTube switch is off', async () => {
-    const content = await run(async ({ app, obsidianModule, url }) => {
+    const content = await run(async ({ app, fixturePrefix, obsidianModule, url }) => {
       const plugin = app.plugins.plugins.linker;
       plugin.settings.automaticWiki = false;
       plugin.settings.automaticYouTube = true;
       plugin.settings.pasteYouTube = false;
       await plugin.saveSettings();
-      const file = await app.vault.create('e2e-no-auto-youtube.md', '');
+      const file = await app.vault.create(fixturePrefix + 'e2e-no-auto-youtube.md', '');
       await app.workspace.getLeaf(false).openFile(file);
       const view = app.workspace.getActiveViewOfType(obsidianModule.MarkdownView);
       if (!view) throw new Error('No active Markdown editor');
@@ -109,13 +108,13 @@ describe('Linker in a real Obsidian (isolated vault)', () => {
   });
 
   it('embeds a URL inserted in the real editor when automatic YouTube is on', async () => {
-    const content = await run(async ({ app, obsidianModule, url }) => {
+    const content = await run(async ({ app, fixturePrefix, obsidianModule, url }) => {
       const plugin = app.plugins.plugins.linker;
       plugin.settings.automaticWiki = false;
       plugin.settings.automaticYouTube = true;
       plugin.settings.pasteYouTube = true;
       await plugin.saveSettings();
-      const file = await app.vault.create('e2e-auto-youtube.md', '');
+      const file = await app.vault.create(fixturePrefix + 'e2e-auto-youtube.md', '');
       await app.workspace.getLeaf(false).openFile(file);
       const view = app.workspace.getActiveViewOfType(obsidianModule.MarkdownView);
       if (!view) throw new Error('No active Markdown editor');
@@ -128,14 +127,14 @@ describe('Linker in a real Obsidian (isolated vault)', () => {
   });
 
   it('applies manual preview-and-convert with automatic YouTube off', async () => {
-    const result = await run(async ({ app, obsidianModule, url }) => {
+    const result = await run(async ({ app, fixturePrefix, obsidianModule, url }) => {
       const plugin = app.plugins.plugins.linker;
       plugin.settings.language = 'en';
       plugin.settings.automaticWiki = false;
       plugin.settings.automaticYouTube = true;
       plugin.settings.pasteYouTube = false;
       await plugin.saveSettings();
-      const file = await app.vault.create('e2e-manual-youtube.md', '');
+      const file = await app.vault.create(fixturePrefix + 'e2e-manual-youtube.md', '');
       await app.workspace.getLeaf(false).openFile(file);
       const view = app.workspace.getActiveViewOfType(obsidianModule.MarkdownView);
       if (!view) throw new Error('No active Markdown editor');
@@ -185,14 +184,14 @@ describe('Linker in a real Obsidian (isolated vault)', () => {
   });
 
   it('handles a paste through Obsidian workspace events with a real editor', async () => {
-    const result = await run(async ({ app, obsidianModule, url }) => {
+    const result = await run(async ({ app, fixturePrefix, obsidianModule, url }) => {
       const plugin = app.plugins.plugins.linker;
       plugin.settings.automaticWiki = false;
       plugin.settings.automaticYouTube = true;
       plugin.settings.pasteYouTube = true;
       await plugin.saveSettings();
 
-      const file = await app.vault.create('e2e-paste-event.md', '');
+      const file = await app.vault.create(fixturePrefix + 'e2e-paste-event.md', '');
       await app.workspace.getLeaf(false).openFile(file);
       const view = app.workspace.getActiveViewOfType(obsidianModule.MarkdownView);
       if (!view) throw new Error('No active Markdown editor');
@@ -210,13 +209,13 @@ describe('Linker in a real Obsidian (isolated vault)', () => {
   });
 
   it('does not intercept a YouTube paste inside a fenced code block', async () => {
-    const result = await run(async ({ app, obsidianModule, url }) => {
+    const result = await run(async ({ app, fixturePrefix, obsidianModule, url }) => {
       const plugin = app.plugins.plugins.linker;
       plugin.settings.automaticYouTube = true;
       plugin.settings.pasteYouTube = true;
       await plugin.saveSettings();
 
-      const file = await app.vault.create('e2e-paste-code.md', '');
+      const file = await app.vault.create(fixturePrefix + 'e2e-paste-code.md', '');
       await app.workspace.getLeaf(false).openFile(file);
       const view = app.workspace.getActiveViewOfType(obsidianModule.MarkdownView);
       if (!view) throw new Error('No active Markdown editor');
@@ -234,14 +233,14 @@ describe('Linker in a real Obsidian (isolated vault)', () => {
   });
 
   it('completes a YouTube URL typed through trusted keyboard events', async () => {
-    const content = await run(async ({ app, lib: { typeIntoEditor, pressKey, waitUntil }, obsidianModule, url, embed }) => {
+    const content = await run(async ({ app, fixturePrefix, lib: { typeIntoEditor, pressKey, waitUntil }, obsidianModule, url, embed }) => {
       const plugin = app.plugins.plugins.linker;
       plugin.settings.automaticWiki = false;
       plugin.settings.automaticYouTube = true;
       plugin.settings.pasteYouTube = true;
       await plugin.saveSettings();
 
-      const file = await app.vault.create('e2e-trusted-typing.md', '');
+      const file = await app.vault.create(fixturePrefix + 'e2e-trusted-typing.md', '');
       await app.workspace.getLeaf(false).openFile(file);
       const view = app.workspace.getActiveViewOfType(obsidianModule.MarkdownView);
       if (!view) throw new Error('No active Markdown editor');
@@ -259,13 +258,13 @@ describe('Linker in a real Obsidian (isolated vault)', () => {
   });
 
   it('does not convert YouTube via command when the master switch is off', async () => {
-    const result = await run(async ({ app, obsidianModule, url }) => {
+    const result = await run(async ({ app, fixturePrefix, obsidianModule, url }) => {
       const plugin = app.plugins.plugins.linker;
       plugin.settings.automaticWiki = false;
       plugin.settings.automaticYouTube = false;
       plugin.settings.pasteYouTube = true;
       await plugin.saveSettings();
-      const file = await app.vault.create('e2e-youtube-master-off.md', '');
+      const file = await app.vault.create(fixturePrefix + 'e2e-youtube-master-off.md', '');
       await app.workspace.getLeaf(false).openFile(file);
       const view = app.workspace.getActiveViewOfType(obsidianModule.MarkdownView);
       if (!view) throw new Error('No active Markdown editor');
@@ -283,14 +282,14 @@ describe('Linker in a real Obsidian (isolated vault)', () => {
   });
 
   it('cancels the manual conversion without changing a note', async () => {
-    const result = await run(async ({ app, obsidianModule, url }) => {
+    const result = await run(async ({ app, fixturePrefix, obsidianModule, url }) => {
       const plugin = app.plugins.plugins.linker;
       plugin.settings.language = 'en';
       plugin.settings.automaticWiki = false;
       plugin.settings.automaticYouTube = true;
       plugin.settings.pasteYouTube = false;
       await plugin.saveSettings();
-      const file = await app.vault.create('e2e-manual-cancel.md', '');
+      const file = await app.vault.create(fixturePrefix + 'e2e-manual-cancel.md', '');
       await app.workspace.getLeaf(false).openFile(file);
       const view = app.workspace.getActiveViewOfType(obsidianModule.MarkdownView);
       if (!view) throw new Error('No active Markdown editor');
@@ -307,14 +306,14 @@ describe('Linker in a real Obsidian (isolated vault)', () => {
   });
 
   it('refreshes external-link widgets when their master switch changes', async () => {
-    const result = await run(async ({ app, lib: { waitUntil }, obsidianModule }) => {
+    const result = await run(async ({ app, fixturePrefix, lib: { waitUntil }, obsidianModule }) => {
       const plugin = app.plugins.plugins.linker;
       plugin.settings.automaticWiki = false;
       plugin.settings.automaticYouTube = false;
       plugin.settings.externalEnabled = true;
       await plugin.saveSettings();
 
-      const file = await app.vault.create('e2e-external-widgets.md', '');
+      const file = await app.vault.create(fixturePrefix + 'e2e-external-widgets.md', '');
       await app.workspace.getLeaf(false).openFile(file);
       const view = app.workspace.getActiveViewOfType(obsidianModule.MarkdownView);
       if (!view) throw new Error('No active Markdown editor');
@@ -388,14 +387,14 @@ describe('Linker in a real Obsidian (isolated vault)', () => {
     expect(result).toEqual({ before: true, off: false, on: true });
   });
   it('preserves undo and redo of a confirmed YouTube conversion', async () => {
-    const result = await run(async ({ app, obsidianModule, url, embed }) => {
+    const result = await run(async ({ app, fixturePrefix, obsidianModule, url, embed }) => {
       const plugin = app.plugins.plugins.linker;
       plugin.settings.language = 'en';
       plugin.settings.automaticWiki = false;
       plugin.settings.automaticYouTube = true;
       plugin.settings.pasteYouTube = true;
       await plugin.saveSettings();
-      const file = await app.vault.create('e2e-history-youtube.md', url);
+      const file = await app.vault.create(fixturePrefix + 'e2e-history-youtube.md', url);
       await app.workspace.getLeaf(false).openFile(file);
       const view = app.workspace.getActiveViewOfType(obsidianModule.MarkdownView);
       if (!view) throw new Error('No Markdown editor');
@@ -422,13 +421,13 @@ describe('Linker in a real Obsidian (isolated vault)', () => {
   });
 
   it('keeps selected prose between same-line confirmed Wiki edits', async () => {
-    const result = await run(async ({ app, obsidianModule }) => {
+    const result = await run(async ({ app, fixturePrefix, obsidianModule }) => {
       const plugin=app.plugins.plugins.linker;
       plugin.settings.language='en';
       plugin.settings.automaticWiki=true;
       plugin.settings.automaticYouTube=false;
       await plugin.saveSettings();
-      const file=await app.vault.create('e2e-manual-disjoint.md','[[a.png]] keep [[b.pdf]]');
+      const file=await app.vault.create(fixturePrefix + 'e2e-manual-disjoint.md','[[a.png]] keep [[b.pdf]]');
       await app.workspace.getLeaf(false).openFile(file);
       const view=app.workspace.getActiveViewOfType(obsidianModule.MarkdownView);
       if (!view) throw new Error('No Markdown editor');
@@ -448,12 +447,12 @@ describe('Linker in a real Obsidian (isolated vault)', () => {
   });
 
   it('keeps disjoint selections outside automatic Wiki edits', async () => {
-    const result = await run(async ({ app, obsidianModule, lib:{waitUntil} }) => {
+    const result = await run(async ({ app, fixturePrefix, obsidianModule, lib:{waitUntil} }) => {
       const plugin=app.plugins.plugins.linker;
       plugin.settings.automaticWiki=true;
       plugin.settings.automaticYouTube=false;
       await plugin.saveSettings();
-      const file=await app.vault.create('e2e-selection-wiki.md','[[a]] keep [[b]] tail');
+      const file=await app.vault.create(fixturePrefix + 'e2e-selection-wiki.md','[[a]] keep [[b]] tail');
       await app.workspace.getLeaf(false).openFile(file);
       const view=app.workspace.getActiveViewOfType(obsidianModule.MarkdownView);
       if (!view) throw new Error('No Markdown editor');

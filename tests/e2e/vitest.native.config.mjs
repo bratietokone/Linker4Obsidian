@@ -4,6 +4,7 @@ import base from './vitest.config.mjs';
 
 // Intentionally separate entry point. Never run on an ordinary desktop.
 // Virtualization detection is an additional guard, not proof of isolation.
+if (process.env.LINKER_E2E_VAULT) throw new Error('Native tests require a disposable vault');
 if (process.env.LINKER_NATIVE_VM_TESTS !== '1' || process.env.CI ||
     process.platform !== 'linux' || !process.env.WAYLAND_DISPLAY ||
     !process.env.XDG_RUNTIME_DIR || process.env.OBSIDIAN_E2E_VISIBLE !== '1') {

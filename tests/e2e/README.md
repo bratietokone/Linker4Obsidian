@@ -9,12 +9,16 @@ exclusions, stale targets and automation independence).
 
 ## Permanent VM test workspace
 
-For repeatable manual checks and a single command that runs the fast checks
-the ordinary isolated E2E suite, and a scoped desktop smoke test inside
-the actual permanent vault, see [the permanent test workspace](../manual-vault/README.md).
-The full regression suite never targets the persistent vault. The workspace
-runner opens the permanent vault with a generated configuration and test note;
-it checks preservation of the normal vault before installing the verified build.
+For the routine VM workflow use [the permanent test workspace](../manual-vault/README.md):
+`OBSIDIAN_E2E_VISIBLE=1 npm run test:workspace:run` runs every ordinary desktop
+suite in one instance at `~/Linker-Test/Linker-Test`. The workspace-specific
+global setup publishes that actual vault and CDP endpoint to all workers;
+test fixtures and test settings are isolated inside the vault. Each suite
+checks the live target and original files are checked after teardown.
+
+The standalone `npm run test:e2e` described below remains an opt-in disposable
+mode when run outside the workspace runner. Native clipboard tests also
+remain disposable and opt-in.
 
 ## Requirements
 
@@ -34,7 +38,7 @@ From the root of your Linker checkout:
 
 The setup command runs npm ci against tests/e2e/package-lock.json, replacing
 only tests/e2e/node_modules/ with the locked E2E dependency tree.
-The normal E2E command builds the current checkout, stages main.js, manifest.json and
+The standalone E2E command builds the current checkout, stages main.js, manifest.json and
 styles.css in tests/e2e/dist/build/, checks that the dependencies are
 already present at their required versions **without contacting npm**, and
 runs Vitest against a **temporary vault and temporary Obsidian user profile**.

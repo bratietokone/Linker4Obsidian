@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { evalInObsidian } from 'obsidian-integration-testing';
-import { getTemporaryVault } from 'obsidian-integration-testing/vitest-global-setup-plugin';
+import { evalInObsidian, getTestVault } from './test-vault.mjs';
 
 const VIDEO = 'https://youtu.be/dQw4w9WgXcQ';
 const EMBED = '![](https://www.youtube.com/watch?v=dQw4w9WgXcQ)';
@@ -10,7 +9,7 @@ const EMBED = '![](https://www.youtube.com/watch?v=dQw4w9WgXcQ)';
 // user's *actual* system clipboard in the 2026-12-13 local E2E run.
 // DataTransfer and ClipboardEvent below contain ONLY explicit test fixtures.
 describe('Linker: controlled paste events with fixture data', () => {
-  const vault = getTemporaryVault();
+  const vault = getTestVault();
   const run = (callback, input) => evalInObsidian({
     vaultPath: vault.path,
     callback,
@@ -18,14 +17,14 @@ describe('Linker: controlled paste events with fixture data', () => {
   });
 
   it('handles a YouTube paste event when automatic embedding is enabled', async () => {
-    const result = await run(async ({ app, obsidianModule, url }) => {
+    const result = await run(async ({ app, fixturePrefix, obsidianModule, url }) => {
       const plugin = app.plugins.plugins.linker;
       plugin.settings.automaticWiki = false;
       plugin.settings.automaticYouTube = true;
       plugin.settings.pasteYouTube = true;
       await plugin.saveSettings();
 
-      const file = await app.vault.create('e2e-controlled-paste-youtube-on.md', '');
+      const file = await app.vault.create(fixturePrefix + 'e2e-controlled-paste-youtube-on.md', '');
       await app.workspace.getLeaf(false).openFile(file);
       const view = app.workspace.getActiveViewOfType(obsidianModule.MarkdownView);
       if (!view) throw new Error('No active Markdown editor');
@@ -52,14 +51,14 @@ describe('Linker: controlled paste events with fixture data', () => {
   });
 
   it('leaves a YouTube paste event unhandled when automatic embedding is disabled', async () => {
-    const result = await run(async ({ app, obsidianModule, url }) => {
+    const result = await run(async ({ app, fixturePrefix, obsidianModule, url }) => {
       const plugin = app.plugins.plugins.linker;
       plugin.settings.automaticWiki = false;
       plugin.settings.automaticYouTube = true;
       plugin.settings.pasteYouTube = false;
       await plugin.saveSettings();
 
-      const file = await app.vault.create('e2e-controlled-paste-youtube-off.md', '');
+      const file = await app.vault.create(fixturePrefix + 'e2e-controlled-paste-youtube-off.md', '');
       await app.workspace.getLeaf(false).openFile(file);
       const view = app.workspace.getActiveViewOfType(obsidianModule.MarkdownView);
       if (!view) throw new Error('No active Markdown editor');
@@ -85,14 +84,14 @@ describe('Linker: controlled paste events with fixture data', () => {
     expect(result).toEqual({ prevented: false, fixture: VIDEO, content: '' });
   });
   it('uses the editor-paste origin instead of the active split pane', async () => {
-    const result = await run(async ({ app, obsidianModule, url }) => {
+    const result = await run(async ({ app, fixturePrefix, obsidianModule, url }) => {
       const plugin = app.plugins.plugins.linker;
       plugin.settings.automaticWiki = false;
       plugin.settings.automaticYouTube = true;
       plugin.settings.pasteYouTube = true;
       await plugin.saveSettings();
-      const firstFile = await app.vault.create('e2e-origin-first.md', '');
-      const secondFile = await app.vault.create('e2e-origin-second.md', 'unchanged');
+      const firstFile = await app.vault.create(fixturePrefix + 'e2e-origin-first.md', '');
+      const secondFile = await app.vault.create(fixturePrefix + 'e2e-origin-second.md', 'unchanged');
       const first = app.workspace.getLeaf(false);
       await first.openFile(firstFile);
       const second = app.workspace.getLeaf('split');
@@ -116,17 +115,17 @@ describe('Linker: controlled paste events with fixture data', () => {
           prevented:event.defaultPrevented, origin:origin.editor.getValue(), active:active.editor.getValue()};
       } finally { second.detach(); }
     }, {url:VIDEO});
-    expect(result).toEqual({activePath:'e2e-origin-second.md',missingPrevented:false,
+    expect(result).toEqual({activePath:vault.fixturePrefix+'e2e-origin-second.md',missingPrevented:false,
       prevented:true,origin:EMBED,active:'unchanged'});
   });
   it('does not intercept a controlled paste across multiple selections', async () => {
-    const result=await run(async ({app,obsidianModule,url})=>{
+    const result=await run(async ({app, fixturePrefix,obsidianModule,url})=>{
       const plugin=app.plugins.plugins.linker;
       plugin.settings.automaticWiki=false;
       plugin.settings.automaticYouTube=true;
       plugin.settings.pasteYouTube=true;
       await plugin.saveSettings();
-      const file=await app.vault.create('e2e-multi-paste.md','one\ntwo');
+      const file=await app.vault.create(fixturePrefix + 'e2e-multi-paste.md','one\ntwo');
       await app.workspace.getLeaf(false).openFile(file);
       const view=app.workspace.getActiveViewOfType(obsidianModule.MarkdownView);
       if (!view) throw new Error('No Markdown editor');

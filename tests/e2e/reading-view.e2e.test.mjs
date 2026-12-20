@@ -1,26 +1,25 @@
 import { describe, expect, it } from 'vitest';
-import { evalInObsidian } from 'obsidian-integration-testing';
-import { getTemporaryVault } from 'obsidian-integration-testing/vitest-global-setup-plugin';
+import { evalInObsidian, getTestVault } from './test-vault.mjs';
 
 describe('Linker external links in Reading View', () => {
-  const vault = getTemporaryVault();
+  const vault = getTestVault();
   const run = (callback, input = {}) => evalInObsidian({
     vaultPath: vault.path, callback, input
   });
 
   it('intercepts a file link click and reports a missing file safely', async () => {
-    const result = await run(async ({ app, obsidianModule, lib: { clickElement, waitUntil } }) => {
+    const result = await run(async ({ app, fixturePrefix, obsidianModule, lib: { clickElement, waitUntil } }) => {
       const plugin = app.plugins.plugins.linker;
       plugin.settings.language = 'en';
       plugin.settings.externalEnabled = true;
       await plugin.saveSettings();
 
-      // A deliberately nonexistent target under the *disposable* vault
+      // A deliberately nonexistent target under the test-fixture directory
       // guarantees that no external desktop application is launched.
       const base = app.vault.adapter.getBasePath();
-      const missing = base + '/__linker_e2e_missing_directory__/report.pdf';
+      const missing = base + '/' + fixturePrefix + '__linker_e2e_missing_directory__/report.pdf';
       const url = 'file://' + missing;
-      const file = await app.vault.create('e2e-reading-external.md',
+      const file = await app.vault.create(fixturePrefix + 'e2e-reading-external.md',
         '[Missing report](<' + url + '>)');
       await app.workspace.getLeaf(false).openFile(file);
       const view = app.workspace.getActiveViewOfType(obsidianModule.MarkdownView);
@@ -52,7 +51,7 @@ describe('Linker external links in Reading View', () => {
         return { rendered: true, warned: true, currentFile: view.file?.path };
       } finally {
         // Restore source mode even if an assertion fails, for tests that run
-        // after this file in the common disposable vault.
+        // after this file in the common test vault.
         await view.setState({ ...view.getState(), file: file.path, mode: 'source' },
           { history: false });
       }
@@ -60,17 +59,17 @@ describe('Linker external links in Reading View', () => {
     expect(result).toEqual({
       rendered: true,
       warned: true,
-      currentFile: 'e2e-reading-external.md'
+      currentFile: vault.fixturePrefix+'e2e-reading-external.md'
     });
   });
   it('intercepts a missing external file in a real popout Reading View', async () => {
-    const result = await run(async ({ app, obsidianModule, lib: { waitUntil } }) => {
+    const result = await run(async ({ app, fixturePrefix, obsidianModule, lib: { waitUntil } }) => {
       const plugin = app.plugins.plugins.linker;
       plugin.settings.externalEnabled = true;
       plugin.settings.language = 'en';
       await plugin.saveSettings();
-      const missing = app.vault.adapter.getBasePath() + '/__linker_missing_popout__/report.pdf';
-      const file = await app.vault.create('e2e-popout-external.md','[Missing](<file://' + missing + '>)');
+      const missing = app.vault.adapter.getBasePath() + '/' + fixturePrefix + '__linker_missing_popout__/report.pdf';
+      const file = await app.vault.create(fixturePrefix + 'e2e-popout-external.md','[Missing](<file://' + missing + '>)');
       const leaf = app.workspace.getLeaf('window');
       try {
         await leaf.openFile(file);

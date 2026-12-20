@@ -1,18 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { evalInObsidian } from 'obsidian-integration-testing';
-import { getTemporaryVault } from 'obsidian-integration-testing/vitest-global-setup-plugin';
+import { evalInObsidian, getTestVault } from './test-vault.mjs';
 
-// All scenarios use a disposable vault, native modal controls and synthetic
+// All scenarios use the selected test vault, native modal controls and synthetic
 // HTTP responses. Never use the actual system clipboard or an external site.
 describe('Linker: current-note category selection and web title preview',()=>{
-  const vault=getTemporaryVault();
+  const vault=getTestVault();
   it.each([
     'cancel-selection','local-only','cancel-fetch','cancel-preview',
     'apply-source','apply-preview','stale-source','vault'
   ])('%s preserves consent and confirmed-write boundaries',async scenario=>{
     const result=await evalInObsidian({
       vaultPath:vault.path,input:{scenario},
-      callback:async({app,obsidianModule,lib:{waitUntil},scenario})=>{
+      callback:async({app, fixturePrefix,obsidianModule,lib:{waitUntil},scenario})=>{
         const plugin=app.plugins.plugins.linker;
         const previous={...plugin.settings,rules:{...plugin.settings.rules}};
         const service=plugin.webTitleService, originalRequest=service.request;
@@ -80,7 +79,7 @@ describe('Linker: current-note category selection and web title preview',()=>{
             additionalEmbedExtensions:extension,additionalLinkExtensions:'',
             rules:{markdown:'link',image:'link',pdf:'link',video:'link',audio:'link',other:'link'}});
           await plugin.saveSettings();
-          file=await app.vault.create('e2e-current-web-'+scenario+'.md',raw);
+          file=await app.vault.create(fixturePrefix + 'e2e-current-web-'+scenario+'.md',raw);
           leaf=app.workspace.getLeaf('tab');await leaf.openFile(file);
           view=leaf.view;
           assert(view instanceof obsidianModule.MarkdownView,'Missing fixture editor');

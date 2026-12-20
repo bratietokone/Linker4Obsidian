@@ -144,12 +144,14 @@ test('permanent smoke opens the real vault path and tests a candidate without al
   const config = 'Linker-Test/' + smoke.configDirectory;
   const note = 'Linker-Test/' + smoke.notePath;
   assert.equal(get(config+'/plugins/linker/main.js').toString(),'candidate bundle');
+  assert.equal(fs.readFileSync(path.join(smoke.backup,'original','Manual.md'),'utf8'),'manual edits');
   assert.deepEqual(get(config+'/plugins/linker/data.json'),get(settings));
   assert.deepEqual(JSON.parse(get(config+'/community-plugins.json')),['linker']);
   fs.writeFileSync(path.join(root,config,'plugins/linker/data.json'),'updated cloned settings');
   fs.writeFileSync(path.join(root,note),'changed smoke note');
   smoke.cleanup();
   assert.ok(!fs.existsSync(path.join(root,config)));
+  assert.ok(!fs.existsSync(smoke.backup));
   assert.ok(!fs.existsSync(path.dirname(path.join(root,note))));
   assert.equal(get(settings).toString(),'{"cleaner":{"enabled":false}}\n');
   assert.equal(get('Linker-Test/Manual.md').toString(),'manual edits');
@@ -164,6 +166,7 @@ test('permanent smoke detects out-of-scope writes and does not erase the changed
   fs.writeFileSync(path.join(root,changedNote),'out of scope');
   assert.throws(()=>smoke.cleanup(),/changed outside smoke fixtures/);
   assert.equal(get(changedNote).toString(),'out of scope');
+  assert.equal(fs.readFileSync(path.join(smoke.backup,'original','Examples','04 Link Cleaner.md'),'utf8'),cleanerNote);
   assert.ok(!fs.existsSync(path.join(smoke.vault,smoke.configDirectory)));
 });
 
@@ -187,4 +190,14 @@ test('permanent smoke refuses symlinked content before creating temporary fixtur
   assert.throws(()=>createPermanentSmoke(root,source),/Unsupported file/);
   assert.deepEqual(fs.readdirSync(vault),before);
   assert.equal(fs.readFileSync(target,'utf8'),'keep');
+});
+
+test('refuses to start another permanent E2E session while fixture directories exist', t => {
+  const {root,source} = sandbox(t);
+  prepare(root,source,'first');
+  const first = createPermanentSmoke(root,source);
+  assert.throws(()=>createPermanentSmoke(root,source),/Previous E2E session artifacts found/);
+  first.cleanup();
+  const second = createPermanentSmoke(root,source);
+  second.cleanup();
 });

@@ -30,6 +30,17 @@ function eq(input, expected, s = defaults, touch) {
   return outcome;
 }
 const tests = [
+  () => {
+    const normalize = value => __test.normalizeSettings(value).cleaner;
+    assert.deepEqual(normalize(null), {enabled:false,disabledBuiltinIds:[],excludedDomains:[],customRules:[]});
+    const valid = {id:'custom-1',domains:['EXAMPLE.COM'],remove:['ref'],keep:['utm_*']};
+    const settings = normalize({cleaner:{enabled:true,disabledBuiltinIds:['tracking','unknown'],excludedDomains:['EXAMPLE.COM','https://bad'],customRules:[valid,{...valid,id:'custom-2',domains:['bad domain']},valid]}});
+    assert.deepEqual(settings,{enabled:true,disabledBuiltinIds:['tracking'],excludedDomains:['example.com'],customRules:[{...valid,domains:['example.com']}]});
+    assert.deepEqual(normalize({cleaner:settings}),settings);
+    assert.equal(normalize({cleaner:{enabled:'true'}}).enabled,false);
+    settings.disabledBuiltinIds.push('youtube-share');
+    assert.deepEqual(normalize(null).disabledBuiltinIds,[]);
+  },
   // The domain transformer must load without Obsidian or Electron.
   () => {
     const esbuild = require('esbuild');

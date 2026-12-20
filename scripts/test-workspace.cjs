@@ -75,7 +75,7 @@ function openWorkspace(root, create = true) {
     if (!regular(mark) || fs.readFileSync(mark, 'utf8') !== marker)
       throw new Error('Refusing to modify existing unmarked directory: ' + root);
   }
-  for (const name of ['Vault', 'External', 'Fixtures', 'Reports']) directory(path.join(root, name));
+  for (const name of ['Linker-Test', 'External', 'Fixtures', 'Reports']) directory(path.join(root, name));
   return root;
 }
 
@@ -110,22 +110,26 @@ function prepare(root, source, revision) {
   const build = readBuild(source);
   openWorkspace(root);
   const baseline = seed(root);
-  const plugin = 'Vault/.obsidian/plugins/linker/';
+  const plugin = 'Linker-Test/.obsidian/plugins/linker/';
   // Check every existing build target before replacing any of them.
   for (const name of artifacts) regular(contained(root, plugin + name));
   regular(contained(root, plugin + 'data.json')); // refuse symlinked settings without reading them
   for (const name of artifacts) write(root, plugin + name, build[name], true);
   // Only initialize the list for a new vault. Preserve all later choices and
   // never create, read or write Linker's data.json on installation.
-  write(root, 'Vault/.obsidian/community-plugins.json', '["linker"]\n');
+  write(root, 'Linker-Test/.obsidian/community-plugins.json', '["linker"]\n');
+  for (const name of artifacts) {
+    const installed = fs.readFileSync(contained(root, plugin + name, false));
+    if (hash(installed) !== hash(build[name])) throw new Error('Installed build mismatch: ' + name);
+  }
   const record = {
-    revision, baseline,
+    revision, baseline, vault: path.join(root, 'Linker-Test'),
     version: JSON.parse(build['manifest.json'].toString('utf8')).version,
     sha256: Object.fromEntries(artifacts.map(name => [name, hash(build[name])]))
   };
   const report = 'Reports/build-' + id() + '.json';
   write(root, report, JSON.stringify(record, null, 2) + '\n');
-  console.log('Vault:', path.join(root, 'Vault'));
+  console.log('Vault:', path.join(root, 'Linker-Test'));
   console.log('Build:', revision, record.sha256['main.js']);
   console.log('Build record:', path.join(root, report));
   return record;
@@ -138,7 +142,7 @@ function reset(root) {
   directory(destination);
   // Move whole trees into a backup, not delete or overwrite them. Keep every
   // note outside Examples and all of .obsidian untouched.
-  for (const name of ['Vault/Examples', 'External']) {
+  for (const name of ['Linker-Test/Examples', 'External']) {
     const from = contained(root, name);
     if (!stat(from)) continue;
     if (!stat(from).isDirectory() || stat(from).isSymbolicLink())
@@ -183,7 +187,7 @@ async function runTests(root) {
     // Publish the exact successful checkout's fresh bundle only after tests pass.
     if (revision() !== commit) throw new Error('Checkout changed during verification.');
     const installed = prepare(root, repo, commit);
-    log('\nInstalled build SHA-256: ' + installed.sha256['main.js'] + '\nPASS\n');
+    log('\nInstalled vault: ' + installed.vault + '\nInstalled build SHA-256: ' + installed.sha256['main.js'] + '\nPASS\n');
   } catch (error) {
     log('\nFAIL: ' + error.message + '\n');
     throw error;

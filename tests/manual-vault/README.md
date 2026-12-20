@@ -34,7 +34,8 @@ adopt or delete it. Do not copy the marker into an existing vault. If there
 is a conflict, inspect the existing directory and relocate it deliberately
 before creating a new workspace.
 
-Open exactly ~/Linker-Test/Vault via **Open folder as vault** in Obsidian.
+Open exactly ~/Linker-Test/Linker-Test via **Open folder as vault** in Obsidian.
+If the previous ~/Linker-Test/Vault directory exists, inspect and archive it outside the workspace before removing it. Setup never deletes it.
 Trust only this synthetic vault. On the first run, enable Community plugins
 if prompted; check that Linker is enabled. Reopen the vault after every
 build installation (the development bundle has the same version as the
@@ -44,7 +45,7 @@ released plugin until the release version bump). Start in Examples/00 Start.
 
     ~/Linker-Test/
       .linker-test-workspace
-      Vault/                 # the permanent Obsidian vault
+      Linker-Test/                 # the permanent Obsidian vault
         .obsidian/plugins/linker/
         Examples/            # generated notes and attachments
       External/              # harmless fixtures outside the vault

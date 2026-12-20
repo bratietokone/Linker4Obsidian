@@ -24,7 +24,7 @@ const cleanerNote = [
   '~~~',
   '%% https://example.com/?utm_source=protected %%',
   '',
-  'In the settings-only development stage, no URLs should be cleaned yet.',
+  'Links change only on explicit manual cleaning; opening or pasting must not clean them automatically.',
   ''
 ].join('\n');
 

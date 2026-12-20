@@ -67,7 +67,7 @@ describe('Link Cleaner in the isolated Obsidian vault', () => {
         await plugin.saveSettings();
         await open();
         const initiallyOff = !toggle('Enable link cleaning').classList.contains('is-enabled');
-        const pending = document.body.textContent.includes('link cleaning actions are not connected yet');
+        const manualHint = document.body.textContent.includes('Pasting and opening notes do not clean links automatically.');
         toggle('Enable link cleaning').click();
         await saved(v=>v.enabled,'Master switch was not saved');
         toggle('General tracking parameters').click();
@@ -168,7 +168,7 @@ describe('Link Cleaner in the isolated Obsidian vault', () => {
         const offAfterReload = !toggle('Enable link cleaning').classList.contains('is-enabled');
         button(row(document,'example.org'),'Delete').click();
         await saved(v=>v.customRules.length===0,'Rule deletion was not saved');
-        return {initiallyOff,pending,restored,offAfterReload,deleted:plugin.settings.cleaner.customRules.length===0};
+        return {initiallyOff,manualHint,restored,offAfterReload,deleted:plugin.settings.cleaner.customRules.length===0};
       } finally {
         if (ruleModal()) button(ruleModal(),'Cancel').click();
         app.setting.close();
@@ -179,7 +179,7 @@ describe('Link Cleaner in the isolated Obsidian vault', () => {
         await plugin.saveSettings();
       }
     });
-    expect(result).toEqual({initiallyOff:true,pending:true,offAfterReload:true,deleted:true,
+    expect(result).toEqual({initiallyOff:true,manualHint:true,offAfterReload:true,deleted:true,
       restored:{enabled:false,disabledBuiltinIds:['tracking','youtube-share'],
         excludedDomains:['example.net'],customRules:[{id:'custom-1',domains:['example.org'],
           remove:['ref','campaign_*'],keep:['id']}]}});
@@ -235,7 +235,7 @@ describe('Link Cleaner in the isolated Obsidian vault', () => {
     expect(found).toBe(true);
   });
 
-  it('does not silently clean the shared manual fixture or intercept a tracked URL yet', async () => {
+  it('does not silently clean the shared manual fixture or intercept a tracked URL', async () => {
     const result = await run(async ({app,obsidianModule,note,url}) => {
       const plugin=app.plugins.plugins.linker;
       const previous={...plugin.settings,cleaner:JSON.parse(JSON.stringify(plugin.settings.cleaner))};

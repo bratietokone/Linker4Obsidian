@@ -97,6 +97,8 @@ const app = {
   assert.equal(typeof commands['convert-entire-vault'].callback, 'function');
   assert.equal(typeof commands['fetch-web-title'].editorCheckCallback, 'function');
   assert.equal(typeof commands['refresh-web-title'].editorCheckCallback, 'function');
+  assert.equal(typeof commands['clean-web-link'].editorCheckCallback, 'function');
+  assert.equal(commands['clean-web-link'].editorCheckCallback(true, {}, {file:activeFile}), false);
   assert.equal(typeof mockEvents['editor-menu'], 'function');
   assert.equal(typeof commands['insert-external-file-link'].editorCallback, 'function');
   assert.equal(typeof commands['insert-external-folder-link'].editorCallback, 'function');

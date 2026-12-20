@@ -76,7 +76,7 @@ export function renderCleanerSettings(app: App, el: HTMLElement, settings: Clean
     .addToggle(toggle => toggle.setValue(settings.enabled).onChange(async v => {
       settings.enabled = v; await save();
     }));
-  el.createEl('p', { text: t('cleanerPending') });
+  el.createEl('p', { text: t('cleanerManualHint') });
   new Setting(el).setName(t('cleanerBuiltin')).setHeading();
   for (const rule of BUILTIN_RULES) {
     new Setting(el).setName(t(rule.id === 'tracking' ? 'cleanerTracking' : 'cleanerYouTube')).setDesc([rule.domains.join(', '), rule.remove.join(', ')].filter(Boolean).join(' — '))

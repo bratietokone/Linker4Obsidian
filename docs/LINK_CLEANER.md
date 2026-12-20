@@ -20,15 +20,27 @@ Further review of signed URLs and ambiguous encodings required before wiring.
 Persisted master switch defaults to off. Disabling retains all rules.
 Native settings section with per-rule toggles, exclusions and custom
 remove/keep rule editor, localized EN/RU/ES/zh-CN. Invalid custom scopes
-are rejected rather than widened. Actions are not connected yet; all
-future entry points must honor the master switch.
+are rejected rather than widened. All entry points must honor the master switch.
+
+## Stage 3 — manual cleaning
+With the master switch on, the **Clean web link** command and editor context
+menu operate on exactly one recognized HTTP(S) link containing the cursor
+or selection. Plain URLs, angle autolinks and inline Markdown links are
+supported; labels, titles, delimiters and retained URL bytes are preserved.
+The same conservative Markdown scanner skips protected text and ambiguous
+syntax. A new scan verifies that the replacement remains one complete
+link. Only the URL destination is changed, by one editor transaction
+(undoable). Check availability without side effects; recheck the note,
+selection, source view, conversion state and current rule configuration
+before applying a menu action. Report unchanged, excluded and protected
+links without writing. No network calls, automatic cleaning or clipboard
+changes. Manual cleaning does not trigger automatic Wiki/YouTube conversion.
 
 ## Later stages
-- Explicit command/context menu, exact destination edits and stale guards.
 - Opt-in paste coordination, preserving labels and existing automation.
 - Current-note and whole-vault previews; no implicit network or bulk writes.
 - Import processing only if separately enabled and tested.
 - Desktop regression tests and Community review before release.
 
 Issue #9 remains a separate technical work track. No minimum-version or
-release change in stage 1.
+release change in stages 1–3.

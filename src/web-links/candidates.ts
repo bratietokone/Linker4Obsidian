@@ -155,3 +155,9 @@ export function collectWebLinks(text: string, touched?: Touched): WebLinkCandida
 export function collectLabeledWebLinks(text: string): LabeledWebLink[] {
   return scanWebLinks(text, undefined, true).filter((link): link is LabeledWebLink => 'labelFrom' in link);
 }
+
+/** Explicit URL actions may target either a standalone URL or a labeled
+ * destination. Use the same protected document scan for both. */
+export function collectAllWebLinks(text: string): (WebLinkCandidate | LabeledWebLink)[] {
+  return scanWebLinks(text, undefined, true);
+}

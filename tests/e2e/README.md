@@ -3,7 +3,9 @@
 These are **real Obsidian** smoke tests, not Obsidian API mocks.
 They cover Linker activation, native settings, Wiki-link conversion,
 automatic/manual YouTube behavior, external-link dialogs and Reading View,
-trusted keyboard input, plugin lifecycle, and controlled paste-event fixtures.
+trusted keyboard input, plugin lifecycle, controlled paste-event fixtures,
+Link Cleaner settings and explicit single-link cleanup (command/menu, undo/redo,
+exclusions, stale targets and automation independence).
 
 ## Permanent VM test workspace
 

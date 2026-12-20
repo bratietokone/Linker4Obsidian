@@ -102,3 +102,62 @@ for (const domain of domainInputs) for (const remove of patternInputs) for (cons
  assert.deepEqual(validateCleanerDraft('custom-1',domain,remove,keep).rule,expected);
 }
 console.log('Cleaner validation: '+(domains.length+patterns.length)+' diagnostics and '+(domainInputs.length*patternInputs.length**2)+' draft grammar parity cases passed.');
+
+const {findCleanerTarget, planManualCleaning} = loadSource('web-links/cleaner/manual-plan.ts');
+const {normalizeCleanerSettings} = loadSource('web-links/cleaner/settings.ts');
+const enabled = normalizeCleanerSettings({enabled:true});
+const tracked = a+'?id=42&utm_source=fixture&fbclid=demo#section';
+const cleaned = a+'?id=42#section';
+const manualCases = [
+ ['Before '+tracked+' after', 'Before '+cleaned+' after', 9],
+ ['('+tracked+').', '('+cleaned+').', 3],
+ ['<'+tracked+'>', '<'+cleaned+'>', 0],
+ ['[A title]('+tracked+')','[A title]('+cleaned+')',3],
+ ['[A title](  <'+tracked+'> "description")','[A title](  <'+cleaned+'> "description")',3],
+ ['['+tracked+']('+tracked+' "'+tracked+'")',
+  '['+tracked+']('+cleaned+' "'+tracked+'")',3],
+ ['[A](\t'+tracked+" 'description')",'[A](\t'+cleaned+" 'description')",0],
+ ['First '+tracked+'\nSecond '+tracked,'First '+tracked+'\nSecond '+cleaned,tracked.length+15],
+ ['['+a+']('+a+'?q=a%20b&fbclid=x&q=a+b&empty=#Z)', '['+a+']('+a+'?q=a%20b&q=a+b&empty=#Z)',1],
+];
+for (const [source, expected, cursor] of manualCases) {
+ const target=findCleanerTarget(source,{from:cursor,to:cursor});
+ assert.ok(target,source);
+ const plan=planManualCleaning(source,target,enabled);
+ assert.equal(plan.status,'cleaned',source);
+ const {from,to,insert}=plan.edit;
+ assert.equal(source.slice(from,to),target.url);
+ assert.equal(source.slice(0,from)+insert+source.slice(to),expected);
+}
+const labeled='[Title](<'+tracked+'> "description")';
+assert.equal(findCleanerTarget(labeled,{from:0,to:labeled.length}).url,tracked);
+assert.equal(findCleanerTarget(tracked+' '+tracked,{from:0,to:tracked.length*2+1}),null);
+assert.equal(findCleanerTarget('prefix '+tracked,{from:0,to:9}),null);
+for (const source of [
+ '`'+tracked+'`', '~~~\n'+tracked+'\n~~~', '---\nu: '+tracked+'\n---',
+ '%% '+tracked+' %%', '<!-- '+tracked+' -->', '[ref]: '+tracked, '![image]('+tracked+')',
+ '[[ '+tracked+' ]]', '<a href="'+tracked+'">label</a>', 'file:///tmp/file?utm_source=x',
+ 'https://user:pass@example.com/?utm_source=x', a+"?utm_source=x&ref='y'&token=secret",
+]) {
+ const cursor=source.indexOf('://')+3;
+ assert.equal(findCleanerTarget(source,{from:cursor,to:cursor}),null,source);
+}
+function status(source,settings=enabled) {
+ const target=findCleanerTarget(source,{from:1,to:1});
+ assert.ok(target,source);
+ return planManualCleaning(source,target,settings).status;
+}
+assert.equal(status(tracked,{...enabled,enabled:false}),'disabled');
+assert.equal(status(tracked,{...enabled,disabledBuiltinIds:['tracking']}),'unchanged');
+assert.equal(status(tracked,{...enabled,excludedDomains:['example.com']}),'excluded');
+assert.equal(status(a+'?utm_source=x&token=y'),'protected');
+assert.equal(status(a+'?utm_source=x&bad=%ZZ'),'protected');
+assert.equal(status('[Label]('+a+'?utm_source=(&id=))'),'protected');
+assert.equal(status(a+'?id=end.&utm_source=x'),'protected');
+const ruleSettings={...enabled,customRules:[{id:'custom-1',domains:['example.com'],remove:['ref'],keep:['utm_source']}]};
+const custom=a+'?ref=x&utm_source=y';
+const customTarget=findCleanerTarget(custom,{from:0,to:custom.length});
+assert.equal(planManualCleaning(custom,customTarget,ruleSettings).edit.insert,a+'?utm_source=y');
+assert.equal(planManualCleaning(custom+' changed',customTarget,ruleSettings).status,'cleaned');
+assert.equal(planManualCleaning('x'+custom,customTarget,ruleSettings).status,'stale');
+console.log('Manual cleaning: exact destination edits, syntax guards, selection and rule checks passed.');

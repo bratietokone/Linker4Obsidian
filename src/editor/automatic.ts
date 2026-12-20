@@ -5,6 +5,8 @@ import { transformText } from '../conversion/transform';
 import { youtubeEmbed } from '../youtube/embed';
 import type { Span } from './changes';
 import type { WebTitlePasteController } from '../web-links/paste';
+import { cleanerPasteExtension } from '../web-links/cleaner/paste-filter';
+import { planPasteCleaning } from '../web-links/cleaner/paste-plan';
 import type { ManualWebTitleController } from '../web-links/manual';
 
 /** Owns automatic conversion listeners and per-editor reentrancy guards.
@@ -20,6 +22,7 @@ export class AutomaticConversionController {
   private get settings(): LinkerSettings { return this.getSettings(); }
 
   register(plugin: Plugin): void {
+    plugin.registerEditorExtension(cleanerPasteExtension(this.app, () => this.settings.cleaner, this.isManualApplying));
     plugin.registerEditorExtension(EditorView.updateListener.of((update: ViewUpdate) => {
       this.webManual?.onUpdate(update);
       this.webPaste?.onUpdate(update);
@@ -85,8 +88,7 @@ export class AutomaticConversionController {
       const clipboard = event.clipboardData;
       if (!clipboard || clipboard.files.length > 0) return;
       const text = clipboard.getData('text/plain').trim();
-      const embed = youtubeEmbed(text);
-      if (!embed) return;
+      if (!youtubeEmbed(text)) return;
       const file = info?.file;
       if (!file || file.extension !== 'md' || info.editor !== editor) return;
       // A single replacement cannot safely represent multiple selections.
@@ -105,6 +107,16 @@ export class AutomaticConversionController {
       const protectedResult = transformText(probe, file.path, this.app,
         { ...this.settings, automaticWiki: false }, { from: offset, to: offset + sentinel.length }, 'youtube');
       if (protectedResult.text === probe) return; // includes code/fenced/frontmatter
+      // This early interception bypasses CodeMirror's ordinary paste transaction.
+      // Apply the same complete-token cleanup to the would-be inserted URL.
+      let url = text;
+      if (!this.isManualApplying() && this.settings.cleaner.enabled && this.settings.cleaner.cleanOnPaste) {
+        const proposed = content.slice(0, offset) + text + content.slice(endOffset);
+        const edits = planPasteCleaning(proposed, [{ from: offset, to: offset + text.length }], this.settings.cleaner);
+        if (edits.length === 1 && edits[0].from === offset && edits[0].to === offset + text.length) url = edits[0].insert;
+      }
+      const embed = youtubeEmbed(url);
+      if (!embed) return; // paste normally when a custom rule makes embedding impossible
       event.preventDefault();
       editor.replaceSelection(embed);
     }));

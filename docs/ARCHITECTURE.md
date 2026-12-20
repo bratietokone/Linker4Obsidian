@@ -23,6 +23,8 @@ without changing link rules, UI, persisted settings or command behavior.
 | web-links/cleaner/clean.ts | Pure offline URL cleaning rules and protected-URL detection |
 | web-links/cleaner/manual-plan.ts | Single-link selection and exact destination edit planning |
 | web-links/cleaner/manual.ts | Explicit cleaner command/menu registration and stale-target guard |
+| web-links/cleaner/paste-plan.ts | Complete-paste range validation and batched exact URL edits |
+| web-links/cleaner/paste-filter.ts | Opt-in CodeMirror transaction filter before title and embed processing |
 | external-links/ | Local path validation and filesystem opening |
 | external-links/reading-view.ts | Per-window Reading View click delegation and cleanup |
 | externalLinks.ts | External link editor and modal integration |

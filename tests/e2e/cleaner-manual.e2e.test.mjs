@@ -28,7 +28,7 @@ describe('Manual Link Cleaner in Obsidian', () => {
         try {
           Object.assign(plugin.settings,{ language:'en', automaticWiki:false, automaticYouTube:false,
             pasteYouTube:true, automaticWebTitles:false, currentNoteWebTitles:false, processNewNotes:false,
-            cleaner:{enabled:false,disabledBuiltinIds:[],excludedDomains:[],customRules:[]} });
+            cleaner:{enabled:false,cleanOnPaste:false,disabledBuiltinIds:[],excludedDomains:[],customRules:[]} });
           await plugin.saveSettings();
           file = await app.vault.create(fixturePrefix + 'e2e-manual-cleaner.md',original);
           leaf = app.workspace.getLeaf('tab');

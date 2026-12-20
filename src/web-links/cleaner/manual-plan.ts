@@ -1,5 +1,5 @@
 import { collectAllWebLinks, type WebLinkCandidate, type LabeledWebLink } from '../candidates';
-import type { Span, TextEdit } from '../../editor/changes';
+import type { Span, TextEdit, Touched } from '../../editor/changes';
 import { cleanWebUrl, type CleanResult } from './clean';
 import type { CleanerSettings } from './settings';
 
@@ -19,20 +19,25 @@ function destination(link: WebLinkCandidate | LabeledWebLink, text: string): Spa
   return to <= link.to && text.slice(from, to) === link.url ? { from, to } : null;
 }
 
+/** Complete supported tokens with exact destination offsets. */
+export function collectCleanerTargets(text: string, touched?: Touched): CleanerTarget[] {
+  return collectAllWebLinks(text, touched).flatMap(link => {
+    // The plain-token scanner stops at apostrophes/backticks. They can also
+    // occur in URL text, so never clean a potentially truncated query.
+    if (!('labelFrom' in link) && link.source === link.url &&
+        /['`]/.test(text[link.to] ?? '')) return [];
+    const span = destination(link, text);
+    return span ? [{ ...link, destination: span }] : [];
+  });
+}
+
 /** One complete token containing the cursor or the entire selection.
  * Labels and optional titles may be selected, but only the URL is edited. */
 export function findCleanerTarget(text: string, selection: Span): CleanerTarget | null {
   const { from, to } = selection;
   if (from < 0 || from > to || to > text.length) return null;
-  const matches = collectAllWebLinks(text).filter(link => link.from <= from && link.to >= to);
-  if (matches.length !== 1) return null;
-  const link = matches[0];
-  // The plain-token scanner stops at apostrophes/backticks. They can also
-  // occur in URL text, so never clean a potentially truncated query.
-  if (!('labelFrom' in link) && link.source === link.url &&
-      /['`]/.test(text[link.to] ?? '')) return null;
-  const span = destination(link, text);
-  return span ? { ...link, destination: span } : null;
+  const matches = collectCleanerTargets(text).filter(link => link.from <= from && link.to >= to);
+  return matches.length === 1 ? matches[0] : null;
 }
 
 type Plan =

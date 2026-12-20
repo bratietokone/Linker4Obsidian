@@ -11,7 +11,7 @@ describe('Link Cleaner in the selected Obsidian test vault', () => {
       let plugin = app.plugins.plugins.linker;
       const previous = JSON.parse(JSON.stringify(plugin.settings.cleaner));
       const language = plugin.settings.language;
-      const baseline = {enabled:false,disabledBuiltinIds:[],excludedDomains:[],customRules:[]};
+      const baseline = {enabled:false,cleanOnPaste:false,disabledBuiltinIds:[],excludedDomains:[],customRules:[]};
       const ensure = (value, message) => {
         if (!value) throw new Error(message);
         return value;
@@ -66,9 +66,12 @@ describe('Link Cleaner in the selected Obsidian test vault', () => {
         await plugin.saveSettings();
         await open();
         const initiallyOff = !toggle('Enable link cleaning').classList.contains('is-enabled');
-        const manualHint = document.body.textContent.includes('Pasting and opening notes do not clean links automatically.');
+        const manualHint = document.body.textContent.includes('Existing links and notes are not scanned.');
+        ensure(!toggle('Clean links on paste').classList.contains('is-enabled'),'Paste cleaning was not opt-in');
         toggle('Enable link cleaning').click();
         await saved(v=>v.enabled,'Master switch was not saved');
+        toggle('Clean links on paste').click();
+        await saved(v=>v.cleanOnPaste,'Paste switch was not saved');
         toggle('General tracking parameters').click();
         await saved(v=>v.disabledBuiltinIds.includes('tracking'),'Built-in change was not saved');
         toggle('YouTube tracking parameters').click();
@@ -179,7 +182,7 @@ describe('Link Cleaner in the selected Obsidian test vault', () => {
       }
     });
     expect(result).toEqual({initiallyOff:true,manualHint:true,offAfterReload:true,deleted:true,
-      restored:{enabled:false,disabledBuiltinIds:['tracking','youtube-share'],
+      restored:{enabled:false,cleanOnPaste:true,disabledBuiltinIds:['tracking','youtube-share'],
         excludedDomains:['example.net'],customRules:[{id:'custom-1',domains:['example.org'],
           remove:['ref','campaign_*'],keep:['id']}]}});
   });
@@ -242,7 +245,7 @@ describe('Link Cleaner in the selected Obsidian test vault', () => {
       try {
         Object.assign(plugin.settings,{automaticWiki:false,automaticYouTube:false,
           automaticWebTitles:false,currentNoteWebTitles:false,processNewNotes:false});
-        plugin.settings.cleaner={enabled:true,disabledBuiltinIds:[],excludedDomains:[],customRules:[]};
+        plugin.settings.cleaner={enabled:true,cleanOnPaste:false,disabledBuiltinIds:[],excludedDomains:[],customRules:[]};
         await plugin.saveSettings();
         file=await app.vault.create(fixturePrefix + 'e2e-cleaner-shared-fixture.md',note);
         leaf=app.workspace.getLeaf(false);

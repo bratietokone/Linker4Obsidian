@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { evalInObsidian } from 'obsidian-integration-testing';
-import { getTemporaryVault } from 'obsidian-integration-testing/vitest-global-setup-plugin';
+import { evalInObsidian, getTestVault } from './test-vault.mjs';
 
 describe('Linker: web titles on paste (synthetic HTML, no network)',()=>{
-  const vault=getTemporaryVault();
+  const vault=getTestVault();
   it('uses the real HTML parser and preserves edits while titles arrive',async()=>{
-    const result=await evalInObsidian({vaultPath:vault.path,callback:async({app,obsidianModule,lib:{waitUntil}})=>{
+    const result=await evalInObsidian({vaultPath:vault.path,callback:async({app, fixturePrefix,obsidianModule,lib:{waitUntil}})=>{
       const plugin=app.plugins.plugins.linker;
       const previous={...plugin.settings,rules:{...plugin.settings.rules}};
       const service=plugin.webTitleService, originalRequest=service.request;
@@ -18,7 +17,7 @@ describe('Linker: web titles on paste (synthetic HTML, no network)',()=>{
       try{
         Object.assign(plugin.settings,{automaticWebTitles:true,automaticWiki:false,automaticYouTube:false});
         await plugin.saveSettings();
-        file=await app.vault.create('e2e-web-titles-fixture.md','');
+        file=await app.vault.create(fixturePrefix + 'e2e-web-titles-fixture.md','');
         leaf=app.workspace.getLeaf('tab');await leaf.openFile(file);
         const view=leaf.view;
         if(!(view instanceof obsidianModule.MarkdownView))throw Error('Missing fixture editor');
@@ -49,9 +48,9 @@ describe('Linker: web titles on paste (synthetic HTML, no network)',()=>{
 });
 
 describe('Linker: manual web title actions (fixture responses)',()=>{
-  const vault=getTemporaryVault();
+  const vault=getTestVault();
   it('fetches and refreshes a title independently of automatic paste and exposes the correct menu action',async()=>{
-    const result=await evalInObsidian({vaultPath:vault.path,callback:async({app,obsidianModule,lib:{waitUntil}})=>{
+    const result=await evalInObsidian({vaultPath:vault.path,callback:async({app, fixturePrefix,obsidianModule,lib:{waitUntil}})=>{
       const plugin=app.plugins.plugins.linker;
       const previous={...plugin.settings,rules:{...plugin.settings.rules}};
       const service=plugin.webTitleService, originalRequest=service.request;
@@ -66,7 +65,7 @@ describe('Linker: manual web title actions (fixture responses)',()=>{
       try{
         Object.assign(plugin.settings,{language:'en',automaticWebTitles:false,webTitleContextMenu:true,automaticWiki:false,automaticYouTube:false});
         await plugin.saveSettings();
-        file=await app.vault.create('e2e-manual-web-title.md',url);
+        file=await app.vault.create(fixturePrefix + 'e2e-manual-web-title.md',url);
         leaf=app.workspace.getLeaf('tab');await leaf.openFile(file);
         const view=leaf.view;
         if(!(view instanceof obsidianModule.MarkdownView))throw Error('Missing fixture editor');

@@ -3,13 +3,22 @@
 These are **real Obsidian** smoke tests, not Obsidian API mocks.
 They cover Linker activation, native settings, Wiki-link conversion,
 automatic/manual YouTube behavior, external-link dialogs and Reading View,
-trusted keyboard input, plugin lifecycle, and controlled paste-event fixtures.
+trusted keyboard input, plugin lifecycle, controlled paste-event fixtures,
+Link Cleaner settings and explicit single-link cleanup (command/menu, undo/redo,
+exclusions, stale targets and automation independence).
 
 ## Permanent VM test workspace
 
-For repeatable manual checks and a single command that runs the fast checks
-and ordinary isolated E2E suite, see [the permanent test workspace](../manual-vault/README.md).
-The persistent manual vault is never used as the automated E2E target.
+For the routine VM workflow use [the permanent test workspace](../manual-vault/README.md):
+`OBSIDIAN_E2E_VISIBLE=1 npm run test:workspace:run` runs every ordinary desktop
+suite in one instance at `~/Linker-Test/Linker-Test`. The workspace-specific
+global setup publishes that actual vault and CDP endpoint to all workers;
+test fixtures and test settings are isolated inside the vault. Each suite
+checks the live target and original files are checked after teardown.
+
+The standalone `npm run test:e2e` described below remains an opt-in disposable
+mode when run outside the workspace runner. Native clipboard tests also
+remain disposable and opt-in.
 
 ## Requirements
 
@@ -29,7 +38,7 @@ From the root of your Linker checkout:
 
 The setup command runs npm ci against tests/e2e/package-lock.json, replacing
 only tests/e2e/node_modules/ with the locked E2E dependency tree.
-The normal E2E command builds the current checkout, stages main.js, manifest.json and
+The standalone E2E command builds the current checkout, stages main.js, manifest.json and
 styles.css in tests/e2e/dist/build/, checks that the dependencies are
 already present at their required versions **without contacting npm**, and
 runs Vitest against a **temporary vault and temporary Obsidian user profile**.

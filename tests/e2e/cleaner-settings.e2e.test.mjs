@@ -1,10 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { evalInObsidian } from 'obsidian-integration-testing';
-import { getTemporaryVault } from 'obsidian-integration-testing/vitest-global-setup-plugin';
+import { evalInObsidian, getTestVault } from './test-vault.mjs';
 import fixture from '../fixtures/test-vault.cjs';
 
-describe('Link Cleaner in the isolated Obsidian vault', () => {
-  const vault = getTemporaryVault();
+describe('Link Cleaner in the selected Obsidian test vault', () => {
+  const vault = getTestVault();
   const run = (callback, input = {}) => evalInObsidian({vaultPath:vault.path, callback, input});
 
   it('saves master and built-in switches, validates rules, and restores them on plugin reload', async () => {
@@ -67,7 +66,7 @@ describe('Link Cleaner in the isolated Obsidian vault', () => {
         await plugin.saveSettings();
         await open();
         const initiallyOff = !toggle('Enable link cleaning').classList.contains('is-enabled');
-        const pending = document.body.textContent.includes('link cleaning actions are not connected yet');
+        const manualHint = document.body.textContent.includes('Pasting and opening notes do not clean links automatically.');
         toggle('Enable link cleaning').click();
         await saved(v=>v.enabled,'Master switch was not saved');
         toggle('General tracking parameters').click();
@@ -168,7 +167,7 @@ describe('Link Cleaner in the isolated Obsidian vault', () => {
         const offAfterReload = !toggle('Enable link cleaning').classList.contains('is-enabled');
         button(row(document,'example.org'),'Delete').click();
         await saved(v=>v.customRules.length===0,'Rule deletion was not saved');
-        return {initiallyOff,pending,restored,offAfterReload,deleted:plugin.settings.cleaner.customRules.length===0};
+        return {initiallyOff,manualHint,restored,offAfterReload,deleted:plugin.settings.cleaner.customRules.length===0};
       } finally {
         if (ruleModal()) button(ruleModal(),'Cancel').click();
         app.setting.close();
@@ -179,7 +178,7 @@ describe('Link Cleaner in the isolated Obsidian vault', () => {
         await plugin.saveSettings();
       }
     });
-    expect(result).toEqual({initiallyOff:true,pending:true,offAfterReload:true,deleted:true,
+    expect(result).toEqual({initiallyOff:true,manualHint:true,offAfterReload:true,deleted:true,
       restored:{enabled:false,disabledBuiltinIds:['tracking','youtube-share'],
         excludedDomains:['example.net'],customRules:[{id:'custom-1',domains:['example.org'],
           remove:['ref','campaign_*'],keep:['id']}]}});
@@ -235,8 +234,8 @@ describe('Link Cleaner in the isolated Obsidian vault', () => {
     expect(found).toBe(true);
   });
 
-  it('does not silently clean the shared manual fixture or intercept a tracked URL yet', async () => {
-    const result = await run(async ({app,obsidianModule,note,url}) => {
+  it('does not silently clean the shared manual fixture or intercept a tracked URL', async () => {
+    const result = await run(async ({app, fixturePrefix,obsidianModule,note,url}) => {
       const plugin=app.plugins.plugins.linker;
       const previous={...plugin.settings,cleaner:JSON.parse(JSON.stringify(plugin.settings.cleaner))};
       let file, leaf;
@@ -245,7 +244,7 @@ describe('Link Cleaner in the isolated Obsidian vault', () => {
           automaticWebTitles:false,currentNoteWebTitles:false,processNewNotes:false});
         plugin.settings.cleaner={enabled:true,disabledBuiltinIds:[],excludedDomains:[],customRules:[]};
         await plugin.saveSettings();
-        file=await app.vault.create('e2e-cleaner-shared-fixture.md',note);
+        file=await app.vault.create(fixturePrefix + 'e2e-cleaner-shared-fixture.md',note);
         leaf=app.workspace.getLeaf(false);
         await leaf.openFile(file);
         const view=leaf.view;

@@ -24,7 +24,7 @@ const cleanerNote = [
   '~~~',
   '%% https://example.com/?utm_source=protected %%',
   '',
-  'In the settings-only development stage, no URLs should be cleaned yet.',
+  'Links change only on explicit manual cleaning; opening or pasting must not clean them automatically.',
   ''
 ].join('\n');
 
@@ -47,7 +47,7 @@ function fixtureFiles(external) {
       'Synthetic content only. Use this vault for repeatable manual checks.',
       'Start with [[01 Attachments]], [[02 Web titles]], [[03 External links]], [[04 Link Cleaner]], [[05 Protected text]] and [[06 Imported note template]].',
       '', 'For expected results, see tests/manual-vault/README.md in the repository.',
-      'Automatic tests run in a different, disposable Obsidian profile and vault.',
+      'The workspace runner uses this vault with an independent Obsidian profile and test fixtures.',
       'The reset command backs up Examples and External before reseeding them.', ''
     ].join('\n'),
     'Linker-Test/Examples/01 Attachments.md': attachmentNote,

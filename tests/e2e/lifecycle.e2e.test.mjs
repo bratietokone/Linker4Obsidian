@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { evalInObsidian } from 'obsidian-integration-testing';
-import { getTemporaryVault } from 'obsidian-integration-testing/vitest-global-setup-plugin';
+import { evalInObsidian, getTestVault } from './test-vault.mjs';
 
 describe('Linker lifecycle and Obsidian keyboard UI', () => {
-  const vault = getTemporaryVault();
+  const vault = getTestVault();
   const run = (callback, input = {}) => evalInObsidian({
     vaultPath: vault.path, callback, input
   });
@@ -100,8 +99,8 @@ describe('Linker lifecycle and Obsidian keyboard UI', () => {
   });
 
   it('opens and dismisses Obsidian command palette using the real Mod+P shortcut', async () => {
-    const result = await run(async ({ app, obsidianModule, lib: { pressKey, waitUntil } }) => {
-      const file = await app.vault.create('e2e-command-palette.md', 'Palette shortcut');
+    const result = await run(async ({ app, fixturePrefix, obsidianModule, lib: { pressKey, waitUntil } }) => {
+      const file = await app.vault.create(fixturePrefix + 'e2e-command-palette.md', 'Palette shortcut');
       await app.workspace.getLeaf(false).openFile(file);
       const view = app.workspace.getActiveViewOfType(obsidianModule.MarkdownView);
       if (!view) throw new Error('No active Markdown editor');

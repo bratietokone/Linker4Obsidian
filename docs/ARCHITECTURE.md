@@ -19,6 +19,10 @@ without changing link rules, UI, persisted settings or command behavior.
 | markdown/ | Protected line/document scanning |
 | editor/automatic.ts | Automatic conversion listeners, live settings and per-editor reentrancy guards |
 | editor/changes.ts | Shared changed-range and edit types |
+| editor/source-view.ts | Resolve an unambiguous source editor for manual link actions |
+| web-links/cleaner/clean.ts | Pure offline URL cleaning rules and protected-URL detection |
+| web-links/cleaner/manual-plan.ts | Single-link selection and exact destination edit planning |
+| web-links/cleaner/manual.ts | Explicit cleaner command/menu registration and stale-target guard |
 | external-links/ | Local path validation and filesystem opening |
 | external-links/reading-view.ts | Per-window Reading View click delegation and cleanup |
 | externalLinks.ts | External link editor and modal integration |

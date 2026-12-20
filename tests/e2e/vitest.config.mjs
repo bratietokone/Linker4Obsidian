@@ -1,7 +1,10 @@
 import { defineConfig } from 'vitest/config';
 
-// The harness launches a separate Obsidian process, temporary user-data-dir
-// and disposable vault. Never attach to the user's everyday Obsidian instance.
+// Both modes use a harness-owned process and fresh profile. Only the
+// workspace runner supplies the validated permanent vault session.
+const permanent = Boolean(process.env.LINKER_E2E_VAULT);
+if (!permanent && (process.env.LINKER_E2E_CONFIG || process.env.LINKER_E2E_NOTE))
+  throw new Error('Incomplete permanent E2E session configuration');
 export default defineConfig({
   test: {
     include: ['*.e2e.test.mjs'],
@@ -9,8 +12,8 @@ export default defineConfig({
     maxWorkers: 1,
     testTimeout: 45_000,
     hookTimeout: 120_000,
-    globalSetup: ['obsidian-integration-testing/vitest-global-setup-plugin'],
-    setupFiles: ['obsidian-integration-testing/vitest-setup'],
+    globalSetup: [permanent ? './permanent-workspace.mjs' : 'obsidian-integration-testing/vitest-global-setup-plugin'],
+    setupFiles: ['obsidian-integration-testing/vitest-setup', ...(permanent ? ['./verify-target.mjs'] : [])],
     environmentOptions: {
       obsidianTransport: {
         type: 'obsidian-cdp',

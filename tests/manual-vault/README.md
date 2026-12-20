@@ -1,8 +1,7 @@
 # Permanent Linker test workspace (dedicated Fedora VM)
 
-Use a synthetic vault, not your personal Obsidian vault. The workspace is
-separate from the isolated desktop E2E harness: manual edits can persist
-without influencing automatic test results.
+Use a synthetic vault, not your personal Obsidian vault. Automated desktop
+E2E and manual checks share the same permanent vault path.
 
 ## First run and updates
 
@@ -13,13 +12,35 @@ checkout of the branch to test, with Node.js 22 and a graphical session:
     npm run test:e2e:setup
     OBSIDIAN_E2E_VISIBLE=1 npm run test:workspace:run
 
-This runs validation, type checking, lint, build, all fast tests, E2E
-structural checks and the real desktop E2E suite. If all pass, it installs
-the compiled main.js, manifest.json and styles.css from that exact commit
-into the permanent test vault. The manifest's release version may still be
+This runs validation, type checking, lint, build, fast tests, E2E structural
+checks, and **all 12 desktop suites (52 cases at the time of writing)** in
+one Obsidian instance against **~/Linker-Test/Linker-Test**. The workspace
+runner uses a custom Vitest global setup; it does not create another vault.
+With OBSIDIAN_E2E_VISIBLE=1, the entire desktop run is visible.
+
+The existing vault stays in place. A fresh Obsidian user profile and a
+uniquely named configuration directory within this vault isolate automated
+plugin settings from manual settings. A generated note directory within the
+same vault contains all E2E-created notes. The startup smoke checks copied
+settings, explicit cleaning, undo/redo and reload, then resets the test
+configuration to defaults before the 52 regression cases attach to the
+same instance. Every suite verifies the actual live vault/configuration.
+Whole-vault conversions check the exact preview scope before applying.
+
+Close the normal Linker test vault first to avoid concurrent writes. The
+runner creates a private recovery copy in Reports while E2E runs. After
+the owned instance closes, it deletes only its generated directories,
+checks that preexisting notes and normal .obsidian files are byte-for-byte
+unchanged, and discards the recovery copy on success. If preservation fails
+or the run is abruptly interrupted, the copy remains; inspect the report
+and copy before manually recovering. A new run refuses leftover session
+directories rather than deleting them automatically.
+
+If all tests and preservation checks pass, the runner installs the compiled
+main.js, manifest.json and styles.css from that exact commit into the
+permanent test vault. The manifest's release version may still be
 0.6.0; use the build record and SHA-256 to identify a development build.
-No personal vault or previous temporary vault is changed. The E2E tests
-still create their own disposable vault and profile. Logs record the
+No personal vault or previous temporary vault is a test target. Logs record the
 commit, commands, results and installed bundle hash in Reports; a failure
 stops installation and is recorded there. The E2E harness retains any
 failure screenshots/state dumps in tests/e2e/dist/integration-test-failures/.
@@ -56,7 +77,7 @@ The authoritative fixture definitions and synthetic media assets live
 in tests/fixtures/ in the repository. The setup adds missing examples
 without overwriting edited examples, other notes, community-plugin choices
 or Linker's existing data.json. The reference copies are not used as mutable
-test inputs. The isolated automated tests use their own generated test cases;
+test inputs. The regression tests use their own generated test cases inside the permanent vault;
 the cleaner settings/paste suite also imports the same cleaner note from
 the shared fixture module.
 
@@ -81,7 +102,7 @@ after each preview; a cancellation must not rewrite the note.
 | 01 Attachments | Existing Wiki-links, named aliases and headings, PNG/WebP/SVG images, real PDF/audio/video, unknown extension, missing target and existing embed. With default rules, images/PDF/audio/video become embeds, Markdown notes and unknown extensions remain links. Change the rules, run preview, cancel, then apply. Confirm no duplicate embed marker and protected code unchanged. |
 | 02 Web titles | Automatic title handling is opt-in. Test enabled/disabled, manual fetch/refresh and current-note preview with consent; retain the manually titled link unless explicitly refreshing; invalid domain stays unchanged. Title requests are real network requests when enabled. Test YouTube master and automatic switches separately. |
 | 03 External links | Open Markdown and Wiki links, Unicode filename and folder. Try Insert link to external file/folder via native picker, cancel it, and verify both formats and the reveal mode. The missing file should show a notice. Reveal-only.txt contains plain text and has its executable bit set; it must only be revealed, never launched. |
-| 04 Link Cleaner | This development stage configures rules only. Open the Link Cleaner settings page. Master off by default, both built-ins enabled, exclusions/custom rule add/edit/cancel/delete, invalid input rejected, off/on and restart retain preferences. Try all four UI languages. Verify that tracked/signed URLs in the note are not silently changed yet. Future activation must add separate behavioral checks before release. |
+| 04 Link Cleaner | Open the Link Cleaner settings page. Master off by default, both built-ins enabled, exclusions/custom rule add/edit/cancel/delete, invalid input rejected, off/on and restart retain preferences. Try all four UI languages. Verify that opening/pasting does not silently clean URLs. Enable cleaning, place the cursor on a tracked URL or Markdown link, run Clean web link via Ctrl+P or the editor context menu; verify only the destination changes, and undo restores it. Signed/excluded URLs and protected text must stay unchanged. Disable the master switch and verify both actions are unavailable. |
 | 05 Protected text | Check frontmatter, code fences, inline code and comments against the conversion scope; only supported contexts may be changed. |
 | 06 Imported note template | Use a text editor to save the fenced body as a new Markdown file in the test vault while Obsidian is open. Compare Process new notes off and on with identical input, and verify that an existing note is not processed merely because the option changed. |
 | Entire vault | Run preview on the synthetic vault only, cancel and confirm no writes, then apply the selected changes. Restore examples with reset if needed. |

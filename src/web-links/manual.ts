@@ -1,4 +1,5 @@
-import { editorInfoField, MarkdownView, Notice, type App, type Editor, type MarkdownFileInfo, type Plugin, type TFile } from 'obsidian';
+import { editorInfoField, type MarkdownView, Notice, type App, type Editor, type MarkdownFileInfo, type Plugin, type TFile } from 'obsidian';
+import { uniqueSourceView } from '../editor/source-view';
 import type { ViewUpdate } from '@codemirror/view';
 import type { LinkerSettings } from '../settings/model';
 import type { TranslationKey } from '../locales';
@@ -40,19 +41,12 @@ export class ManualWebTitleController {
     if (!this.disposed) new Notice(tr(this.settings(), key));
   }
 
-  private sourceView(file: TFile, editor: Editor): MarkdownView | null {
-    const matches = this.app.workspace.getLeavesOfType('markdown').map(leaf => leaf.view)
-      .filter((view): view is MarkdownView => view instanceof MarkdownView && view.file === file);
-    if (matches.length !== 1 || matches[0].editor !== editor || matches[0].getMode() !== 'source') return null;
-    return matches[0];
-  }
-
   private target(action: Action, editor: Editor, info: MarkdownFileInfo): Target | null {
     if (this.disposed || this.active || this.conversionBusy() || !info?.file ||
         info.file.extension !== 'md' || info.editor !== editor || editor.listSelections().length !== 1) return null;
     const file = info.file, path = file.path;
     if (this.app.vault.getAbstractFileByPath(path) !== file) return null;
-    const view = this.sourceView(file, editor);
+    const view = uniqueSourceView(this.app, file, editor);
     if (!view) return null;
     const before = editor.getValue();
     const from = editor.posToOffset(editor.getCursor('from'));
@@ -66,7 +60,7 @@ export class ManualWebTitleController {
     return !this.disposed && !this.conversionBusy() &&
       target.file.path === target.path &&
       this.app.vault.getAbstractFileByPath(target.path) === target.file &&
-      this.sourceView(target.file, target.editor) === target.view &&
+      uniqueSourceView(this.app, target.file, target.editor) === target.view &&
       target.editor.getValue() === target.before;
   }
 

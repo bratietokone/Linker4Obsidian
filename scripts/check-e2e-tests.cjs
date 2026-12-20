@@ -8,9 +8,17 @@ const root = path.resolve(__dirname, '..');
 const dir = path.join(root, 'tests', 'e2e');
 const names = fs.readdirSync(dir).filter(name => name.endsWith('.e2e.test.mjs'));
 if (names.length === 0) throw new Error('No E2E suites found.');
-for (const name of names) {
+for (const name of [...names, 'permanent-workspace.mjs', 'test-vault.mjs', 'verify-target.mjs']) {
   const fullPath = path.join(dir, name);
   const source = fs.readFileSync(fullPath, 'utf8');
+
+  if (names.includes(name)) {
+    if (!source.includes("from './test-vault.mjs'") || source.includes('getTemporaryVault'))
+      throw new Error('Suite must use the shared E2E vault: ' + name);
+    if ([...source.matchAll(/app\.vault\.create\(/g)].some(match =>
+      !/^\s*fixturePrefix\s*\+/.test(source.slice(match.index + match[0].length))))
+      throw new Error('Test note must use the managed fixture prefix: ' + name);
+  }
 
   // Native Mod+V bypassed a mocked Electron clipboard on Fedora and pasted
   // the user's real clipboard (2026-12-13). Never test that shortcut on the
@@ -34,4 +42,4 @@ const nativeNames = fs.readdirSync(dir).filter(name => name.endsWith('.native.te
 for (const name of [...nativeNames, 'vitest.native.config.mjs']) {
   execFileSync(process.execPath, ['--check', path.join(dir,name)], {stdio:'inherit'});
 }
-console.log('E2E clipboard safety check and syntax verified for ' + names.length + ' ordinary suites; native-only syntax checked separately.');
+console.log('E2E clipboard safety check and syntax verified for ' + names.length + ' ordinary suites and permanent-vault setup; native-only syntax checked separately.');

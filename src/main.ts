@@ -14,6 +14,7 @@ import { createWebTitleService } from './web-links/transport';
 import type { WebTitleService } from './web-links/service';
 import { WebTitlePasteController } from './web-links/paste';
 import { ManualWebTitleController } from './web-links/manual';
+import { ManualCleanerController } from './web-links/cleaner/manual';
 import { localeFromLanguage, type TranslationKey } from './locales';
 import { resolvedLocale, tr } from './locales/translate';
 
@@ -66,10 +67,12 @@ export default class LinkerPlugin extends Plugin {
     const webPaste = new WebTitlePasteController(this.app, () => this.settings, titles, () => conversion.isBusy);
     const webManual = new ManualWebTitleController(this.app, () => this.settings, titles, () => conversion.isBusy);
     webManual.register(this);
+    const cleanerManual = new ManualCleanerController(this.app, () => this.settings, () => conversion.isBusy);
+    cleanerManual.register(this);
     this.refreshWebTitleSettings = () => webPaste.settingsChanged();
-    this.register(() => { conversion.dispose(); webPaste.dispose(); webManual.dispose(); titles.dispose(); });
+    this.register(() => { conversion.dispose(); webPaste.dispose(); webManual.dispose(); cleanerManual.dispose(); titles.dispose(); });
     const automatic = new AutomaticConversionController(this.app, () => this.settings,
-      () => conversion.isApplying || webManual.isApplying, webPaste, webManual);
+      () => conversion.isApplying || webManual.isApplying || cleanerManual.isApplying, webPaste, webManual);
     automatic.register(this);
 
     conversion.registerCommands(this);

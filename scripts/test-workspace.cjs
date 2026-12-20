@@ -6,6 +6,7 @@ const path = require('node:path');
 const os = require('node:os');
 const { createHash, randomUUID } = require('node:crypto');
 const { spawn, execFileSync } = require('node:child_process');
+const { permanentSmokeOriginal } = require('../tests/fixtures/permanent-smoke.cjs');
 const { fixtureFiles } = require('../tests/fixtures/test-vault.cjs');
 
 const repo = path.resolve(__dirname, '..');
@@ -135,6 +136,72 @@ function prepare(root, source, revision) {
   return record;
 }
 
+// The ordinary E2E suite performs vault-wide writes in a disposable vault.
+// This additional smoke test opens the actual permanent vault, with an
+// independent Obsidian configuration and one owned test note.
+function snapshotVault(vault) {
+  const entries = [];
+  function walk(dir, prefix = '') {
+    for (const name of fs.readdirSync(dir).sort()) {
+      const target = path.join(dir, name);
+      const relative = prefix + name;
+      const info = fs.lstatSync(target);
+      if (info.isDirectory()) {
+        entries.push([relative, 'directory']);
+        walk(target, relative + '/');
+      } else if (info.isFile()) entries.push([relative, hash(fs.readFileSync(target))]);
+      else throw new Error('Unsupported file in permanent test vault: ' + relative);
+    }
+  }
+  walk(vault);
+  return JSON.stringify(entries);
+}
+
+function createPermanentSmoke(root, source) {
+  openWorkspace(root, false);
+  const vault = path.join(root, 'Linker-Test');
+  const before = snapshotVault(vault);
+  const build = readBuild(source);
+  const savedPath = contained(root, 'Linker-Test/.obsidian/plugins/linker/data.json', false);
+  const saved = savedPath && regular(savedPath) ? fs.readFileSync(savedPath) : null;
+  const owned = [];
+  function temporary(prefix) {
+    const target = fs.mkdtempSync(path.join(vault, prefix));
+    const { dev, ino } = fs.lstatSync(target);
+    owned.push({target, dev, ino});
+    return target;
+  }
+  function cleanup() {
+    for (const {target, dev, ino} of owned.reverse()) {
+      const info = stat(target);
+      if (!info || !info.isDirectory() || info.dev !== dev || info.ino !== ino)
+        throw new Error('Smoke directory identity changed; refusing cleanup: ' + target);
+      fs.rmSync(target, {recursive:true});
+    }
+    owned.length = 0;
+    if (snapshotVault(vault) !== before)
+      throw new Error('Permanent vault changed outside smoke fixtures; inspect it before installing.');
+  }
+  try {
+    const config = temporary('.obsidian-linker-e2e-');
+    const notes = temporary('Linker-E2E-');
+    for (const name of artifacts) write(config, 'plugins/linker/' + name, build[name]);
+    if (saved) write(config, 'plugins/linker/data.json', saved);
+    write(config, 'community-plugins.json', '["linker"]\n');
+    write(config, 'app.json', '{"alwaysUpdateLinks":true,"settingsPopoutWindow":false}\n');
+    write(notes, 'Smoke.md', permanentSmokeOriginal);
+    return {
+      vault, configDirectory:path.basename(config),
+      notePath:path.basename(notes) + '/Smoke.md',
+      sha256:Object.fromEntries(artifacts.map(name => [name, hash(build[name])])),
+      cleanup
+    };
+  } catch (error) {
+    cleanup();
+    throw error;
+  }
+}
+
 function reset(root) {
   openWorkspace(root, false);
   const backup = 'Reports/reset-' + id();
@@ -167,25 +234,39 @@ async function runTests(root) {
   const report = contained(root, 'Reports/test-' + id() + '.log');
   const fd = fs.openSync(report, 'wx', 0o600);
   const log = line => { process.stdout.write(line); fs.writeSync(fd, line); };
-  function npm(args) {
-    log('\n$ npm ' + args.join(' ') + '\n');
+  function run(command, args, env = process.env) {
+    log('\n$ ' + command + ' ' + args.join(' ') + '\n');
     return new Promise((resolve, reject) => {
-      const child = spawn('npm', args, {cwd:repo, stdio:['ignore','pipe','pipe']});
+      const child = spawn(command, args, {cwd:repo, env, stdio:['ignore','pipe','pipe']});
       for (const stream of [child.stdout, child.stderr]) stream.on('data', chunk => {
         process.stdout.write(chunk); fs.writeSync(fd, chunk);
       });
       child.on('error', reject);
       child.on('close', (code, signal) =>
-        code === 0 ? resolve() : reject(new Error('npm failed: ' + args.join(' ') + ' (' + (signal || code) + ')')));
+        code === 0 ? resolve() : reject(new Error(command + ' failed: ' + args.join(' ') + ' (' + (signal || code) + ')')));
     });
   }
   try {
     log('Commit: ' + commit + '\nNode: ' + process.version + '\n');
     seed(root);
     for (const task of ['validate','typecheck','lint','build','test','test:e2e:check','test:e2e'])
-      await npm(task === 'test' ? ['test'] : ['run', task]);
+      await run('npm', task === 'test' ? ['test'] : ['run', task],
+        task === 'test:e2e' ? {...process.env, OBSIDIAN_E2E_VISIBLE:'0'} : process.env);
     // Publish the exact successful checkout's fresh bundle only after tests pass.
     if (revision() !== commit) throw new Error('Checkout changed during verification.');
+    const smoke = createPermanentSmoke(root, repo);
+    try {
+      log('\nPermanent vault smoke: ' + smoke.vault + '\n');
+      await run(process.execPath, [path.join(repo, 'tests/e2e/permanent-workspace.mjs'),
+        smoke.vault, smoke.configDirectory, smoke.notePath]);
+    } finally {
+      smoke.cleanup();
+    }
+    log('Permanent vault notes and normal configuration unchanged.\n');
+    if (revision() !== commit) throw new Error('Checkout changed during verification.');
+    const currentBuild = readBuild(repo);
+    for (const name of artifacts)
+      if (hash(currentBuild[name]) !== smoke.sha256[name]) throw new Error('Build changed after smoke test: ' + name);
     const installed = prepare(root, repo, commit);
     log('\nInstalled vault: ' + installed.vault + '\nInstalled build SHA-256: ' + installed.sha256['main.js'] + '\nPASS\n');
   } catch (error) {
@@ -208,4 +289,4 @@ async function main() {
 }
 if (require.main === module) main().catch(error => { console.error(error.message); process.exitCode = 1; });
 
-module.exports = { prepare, reset, openWorkspace };
+module.exports = { prepare, reset, openWorkspace, createPermanentSmoke };

@@ -1,8 +1,7 @@
 # Permanent Linker test workspace (dedicated Fedora VM)
 
-Use a synthetic vault, not your personal Obsidian vault. The workspace is
-separate from the isolated desktop E2E harness: manual edits can persist
-without influencing automatic test results.
+Use a synthetic vault, not your personal Obsidian vault. The persistent vault is also opened in a dedicated automated smoke test.
+Manual edits can persist without influencing the full isolated regression suite.
 
 ## First run and updates
 
@@ -14,12 +13,23 @@ checkout of the branch to test, with Node.js 22 and a graphical session:
     OBSIDIAN_E2E_VISIBLE=1 npm run test:workspace:run
 
 This runs validation, type checking, lint, build, all fast tests, E2E
-structural checks and the real desktop E2E suite. If all pass, it installs
-the compiled main.js, manifest.json and styles.css from that exact commit
-into the permanent test vault. The manifest's release version may still be
+structural checks, the isolated desktop E2E suite, and then a real Obsidian
+smoke test against **~/Linker-Test/Linker-Test**. The isolated suite runs
+hidden (including whole-vault conversion); OBSIDIAN_E2E_VISIBLE=1 makes
+the permanent-vault smoke visible. The smoke uses a separate temporary
+Obsidian profile and uniquely named configuration directory within the
+actual permanent vault. It stages the candidate bundle, copies existing
+Linker settings if present, creates one disposable note, exercises manual
+cleanup, undo/redo, protected URLs and settings reload, then removes only
+its generated configuration and note directory. Before installation, it
+checks that the preexisting vault contents and normal .obsidian configuration
+are unchanged. Close the normal Linker test vault first to avoid concurrent
+writes; other vaults are not targets.
+
+If both desktop checks pass, it installs the compiled main.js, manifest.json
+and styles.css from that exact commit into the permanent test vault. The manifest's release version may still be
 0.6.0; use the build record and SHA-256 to identify a development build.
-No personal vault or previous temporary vault is changed. The E2E tests
-still create their own disposable vault and profile. Logs record the
+No personal vault or previous temporary vault is a test target. Logs record the
 commit, commands, results and installed bundle hash in Reports; a failure
 stops installation and is recorded there. The E2E harness retains any
 failure screenshots/state dumps in tests/e2e/dist/integration-test-failures/.
@@ -56,7 +66,7 @@ The authoritative fixture definitions and synthetic media assets live
 in tests/fixtures/ in the repository. The setup adds missing examples
 without overwriting edited examples, other notes, community-plugin choices
 or Linker's existing data.json. The reference copies are not used as mutable
-test inputs. The isolated automated tests use their own generated test cases;
+test inputs. The isolated regression tests use their own generated test cases;
 the cleaner settings/paste suite also imports the same cleaner note from
 the shared fixture module.
 

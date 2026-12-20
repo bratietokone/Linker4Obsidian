@@ -10,8 +10,11 @@ exclusions, stale targets and automation independence).
 ## Permanent VM test workspace
 
 For repeatable manual checks and a single command that runs the fast checks
-and ordinary isolated E2E suite, see [the permanent test workspace](../manual-vault/README.md).
-The persistent manual vault is never used as the automated E2E target.
+the ordinary isolated E2E suite, and a scoped desktop smoke test inside
+the actual permanent vault, see [the permanent test workspace](../manual-vault/README.md).
+The full regression suite never targets the persistent vault. The workspace
+runner opens the permanent vault with a generated configuration and test note;
+it checks preservation of the normal vault before installing the verified build.
 
 ## Requirements
 

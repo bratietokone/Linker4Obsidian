@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { test } = require('node:test');
-const { prepare, reset } = require('../scripts/test-workspace.cjs');
+const { prepare, reset, createPermanentSmoke } = require('../scripts/test-workspace.cjs');
 const { cleanerNote, mediaNames } = require('./fixtures/test-vault.cjs');
 
 function sandbox(t) {
@@ -128,4 +128,63 @@ test('refuses invalid builds before creating any workspace',t=>{
   fs.writeFileSync(path.join(source,'manifest.json'),'{"id":"other"}');
   assert.throws(()=>prepare(root,source,'first'),/plugin ID/);
   assert.equal(fs.existsSync(root),false);
+});
+
+test('permanent smoke opens the real vault path and tests a candidate without altering the installed bundle or settings', t => {
+  const {root,source,get} = sandbox(t);
+  prepare(root,source,'first');
+  const vault = path.join(root,'Linker-Test');
+  const settings = 'Linker-Test/.obsidian/plugins/linker/data.json';
+  fs.writeFileSync(path.join(root,settings),'{"cleaner":{"enabled":false}}\n');
+  fs.writeFileSync(path.join(vault,'Manual.md'),'manual edits');
+  fs.writeFileSync(path.join(source,'main.js'),'candidate bundle');
+  const smoke = createPermanentSmoke(root,source);
+  assert.equal(smoke.vault,vault);
+  assert.match(smoke.configDirectory,/^\.obsidian-linker-e2e-/);
+  const config = 'Linker-Test/' + smoke.configDirectory;
+  const note = 'Linker-Test/' + smoke.notePath;
+  assert.equal(get(config+'/plugins/linker/main.js').toString(),'candidate bundle');
+  assert.deepEqual(get(config+'/plugins/linker/data.json'),get(settings));
+  assert.deepEqual(JSON.parse(get(config+'/community-plugins.json')),['linker']);
+  fs.writeFileSync(path.join(root,config,'plugins/linker/data.json'),'updated cloned settings');
+  fs.writeFileSync(path.join(root,note),'changed smoke note');
+  smoke.cleanup();
+  assert.ok(!fs.existsSync(path.join(root,config)));
+  assert.ok(!fs.existsSync(path.dirname(path.join(root,note))));
+  assert.equal(get(settings).toString(),'{"cleaner":{"enabled":false}}\n');
+  assert.equal(get('Linker-Test/Manual.md').toString(),'manual edits');
+  assert.equal(get('Linker-Test/.obsidian/plugins/linker/main.js').toString(),'first bundle');
+});
+
+test('permanent smoke detects out-of-scope writes and does not erase the changed note', t => {
+  const {root,source,get} = sandbox(t);
+  prepare(root,source,'first');
+  const smoke = createPermanentSmoke(root,source);
+  const changedNote = 'Linker-Test/Examples/04 Link Cleaner.md';
+  fs.writeFileSync(path.join(root,changedNote),'out of scope');
+  assert.throws(()=>smoke.cleanup(),/changed outside smoke fixtures/);
+  assert.equal(get(changedNote).toString(),'out of scope');
+  assert.ok(!fs.existsSync(path.join(smoke.vault,smoke.configDirectory)));
+});
+
+test('permanent smoke supports a fresh vault without saved Linker settings', t => {
+  const {root,source} = sandbox(t);
+  prepare(root,source,'first');
+  const smoke = createPermanentSmoke(root,source);
+  assert.ok(!fs.existsSync(path.join(smoke.vault,smoke.configDirectory,'plugins/linker/data.json')));
+  smoke.cleanup();
+  assert.ok(!fs.existsSync(path.join(smoke.vault,'.obsidian/plugins/linker/data.json')));
+});
+
+test('permanent smoke refuses symlinked content before creating temporary fixtures', {skip:process.platform==='win32'},t=>{
+  const {root,source,temp} = sandbox(t);
+  prepare(root,source,'first');
+  const target = path.join(temp,'Outside.md');
+  fs.writeFileSync(target,'keep');
+  const vault = path.join(root,'Linker-Test');
+  fs.symlinkSync(target,path.join(vault,'Link.md'));
+  const before = fs.readdirSync(vault);
+  assert.throws(()=>createPermanentSmoke(root,source),/Unsupported file/);
+  assert.deepEqual(fs.readdirSync(vault),before);
+  assert.equal(fs.readFileSync(target,'utf8'),'keep');
 });

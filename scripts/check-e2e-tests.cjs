@@ -8,7 +8,7 @@ const root = path.resolve(__dirname, '..');
 const dir = path.join(root, 'tests', 'e2e');
 const names = fs.readdirSync(dir).filter(name => name.endsWith('.e2e.test.mjs'));
 if (names.length === 0) throw new Error('No E2E suites found.');
-for (const name of names) {
+for (const name of [...names, 'permanent-workspace.mjs']) {
   const fullPath = path.join(dir, name);
   const source = fs.readFileSync(fullPath, 'utf8');
 
@@ -34,4 +34,4 @@ const nativeNames = fs.readdirSync(dir).filter(name => name.endsWith('.native.te
 for (const name of [...nativeNames, 'vitest.native.config.mjs']) {
   execFileSync(process.execPath, ['--check', path.join(dir,name)], {stdio:'inherit'});
 }
-console.log('E2E clipboard safety check and syntax verified for ' + names.length + ' ordinary suites; native-only syntax checked separately.');
+console.log('E2E clipboard safety check and syntax verified for ' + names.length + ' ordinary suites and permanent vault smoke; native-only syntax checked separately.');

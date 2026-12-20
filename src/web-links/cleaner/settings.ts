@@ -2,6 +2,7 @@ import { BUILTIN_RULES, type CleanerRule } from './rules';
 
 export interface CleanerSettings {
   enabled: boolean;
+  cleanOnPaste: boolean;
   disabledBuiltinIds: string[];
   excludedDomains: string[];
   customRules: CleanerRule[];
@@ -49,6 +50,7 @@ export function normalizeCleanerSettings(value: unknown): CleanerSettings {
     customRules.push({ id, domains: list(domains, validDomain), remove: r, keep: k });
   }
   return { enabled: own(saved, 'enabled') === true,
+    cleanOnPaste: own(saved, 'cleanOnPaste') === true,
     disabledBuiltinIds: list(own(saved, 'disabledBuiltinIds'), s => BUILTIN_RULES.some(r => r.id === s)),
     excludedDomains: list(own(saved, 'excludedDomains'), validDomain), customRules };
 }

@@ -154,6 +154,17 @@ const app = {
   assert.equal(prevented, true);
   assert.equal(pasted, '![](https://www.youtube.com/watch?v=dQw4w9WgXcQ)');
 
+  // Explicit custom rules must precede the early YouTube paste interception.
+  const priorCleaner = plugin.settings.cleaner;
+  plugin.settings.cleaner = {...priorCleaner, enabled:true, cleanOnPaste:true,
+    customRules:[{id:'custom-1',domains:['youtu.be'],remove:['t'],keep:[]}]};
+  pasted = null; prevented = false;
+  paste({defaultPrevented:false, preventDefault(){prevented=true;},
+    clipboardData:{files:[],getData:()=> 'https://youtu.be/dQw4w9WgXcQ?t=30&si=demo'}},editor);
+  assert.equal(prevented,true);
+  assert.equal(pasted,'![](https://www.youtube.com/watch?v=dQw4w9WgXcQ)');
+  plugin.settings.cleaner = priorCleaner;
+
   // Replacing selected text on its own line should still embed the video.
   pasted = null;
   paste({
@@ -366,7 +377,7 @@ const app = {
     // the pure normalizer. None of these loads may rewrite the stored data.
     const { normalizeSettings, transformText } = require('../main.js').__test;
     const expectedDefaults = {
-      cleaner: {enabled:false,disabledBuiltinIds:[],excludedDomains:[],customRules:[]},
+      cleaner: {enabled:false,cleanOnPaste:false,disabledBuiltinIds:[],excludedDomains:[],customRules:[]},
       language: 'auto', externalEnabled: true, externalFormat: 'markdown',
       externalOpenMode: 'open', automaticWiki: true, automaticWebTitles:false, currentNoteWebTitles:false, webTitleContextMenu:true, processNewNotes:false, showConversionRibbon:true, automaticYouTube: true,
       pasteYouTube: true,
@@ -385,7 +396,7 @@ const app = {
     }
 
     const valid = {
-      cleaner: {enabled:true,disabledBuiltinIds:['tracking'],excludedDomains:['example.com'],customRules:[{id:'custom-1',domains:['example.org'],remove:['ref'],keep:['id']}]},
+      cleaner: {enabled:true,cleanOnPaste:true,disabledBuiltinIds:['tracking'],excludedDomains:['example.com'],customRules:[{id:'custom-1',domains:['example.org'],remove:['ref'],keep:['id']}]},
       language: 'zh-CN', externalEnabled: false, externalFormat: 'wiki',
       externalOpenMode: 'reveal', automaticWiki: false, automaticWebTitles:true, currentNoteWebTitles:true, webTitleContextMenu:false, processNewNotes:true, showConversionRibbon:false, automaticYouTube: false,
       pasteYouTube: true, rules: {markdown:'embed',image:'link',pdf:'link',video:'link',audio:'link',other:'embed'},

@@ -158,6 +158,6 @@ export function collectLabeledWebLinks(text: string): LabeledWebLink[] {
 
 /** Explicit URL actions may target either a standalone URL or a labeled
  * destination. Use the same protected document scan for both. */
-export function collectAllWebLinks(text: string): (WebLinkCandidate | LabeledWebLink)[] {
-  return scanWebLinks(text, undefined, true);
+export function collectAllWebLinks(text: string, touched?: Touched): (WebLinkCandidate | LabeledWebLink)[] {
+  return scanWebLinks(text, touched, true);
 }

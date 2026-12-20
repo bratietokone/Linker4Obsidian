@@ -32,12 +32,14 @@ function eq(input, expected, s = defaults, touch) {
 const tests = [
   () => {
     const normalize = value => __test.normalizeSettings(value).cleaner;
-    assert.deepEqual(normalize(null), {enabled:false,disabledBuiltinIds:[],excludedDomains:[],customRules:[]});
+    assert.deepEqual(normalize(null), {enabled:false,cleanOnPaste:false,disabledBuiltinIds:[],excludedDomains:[],customRules:[]});
     const valid = {id:'custom-1',domains:['EXAMPLE.COM'],remove:['ref'],keep:['utm_*']};
     const settings = normalize({cleaner:{enabled:true,disabledBuiltinIds:['tracking','unknown'],excludedDomains:['EXAMPLE.COM','https://bad'],customRules:[valid,{...valid,id:'custom-2',domains:['bad domain']},valid]}});
-    assert.deepEqual(settings,{enabled:true,disabledBuiltinIds:['tracking'],excludedDomains:['example.com'],customRules:[{...valid,domains:['example.com']}]});
+    assert.deepEqual(settings,{enabled:true,cleanOnPaste:false,disabledBuiltinIds:['tracking'],excludedDomains:['example.com'],customRules:[{...valid,domains:['example.com']}]});
     assert.deepEqual(normalize({cleaner:settings}),settings);
-    assert.equal(normalize({cleaner:{enabled:'true'}}).enabled,false);
+    assert.equal(normalize({cleaner:{enabled:'true',cleanOnPaste:'true'}}).enabled,false);
+    assert.equal(normalize({cleaner:{cleanOnPaste:'true'}}).cleanOnPaste,false);
+    assert.equal(normalize({cleaner:{cleanOnPaste:true}}).cleanOnPaste,true);
     settings.disabledBuiltinIds.push('youtube-share');
     assert.deepEqual(normalize(null).disabledBuiltinIds,[]);
   },

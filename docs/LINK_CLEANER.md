@@ -33,14 +33,27 @@ link. Only the URL destination is changed, by one editor transaction
 (undoable). Check availability without side effects; recheck the note,
 selection, source view, conversion state and current rule configuration
 before applying a menu action. Report unchanged, excluded and protected
-links without writing. No network calls, automatic cleaning or clipboard
-changes. Manual cleaning does not trigger automatic Wiki/YouTube conversion.
+links without writing. No network calls or clipboard changes. Manual cleaning
+does not trigger automatic Wiki/YouTube conversion.
+
+## Opt-in cleaning on paste
+A separate **Clean links on paste** preference defaults to off and requires
+the master switch. Turning the master off retains the preference. Only
+complete supported HTTP(S) tokens wholly contained in an explicit paste into
+a Markdown editor are eligible, including labeled links and multiple
+selections. Typing, opening notes, undo/redo and pre-existing links are not
+cleaned. The exact destination edits are composed with the original
+CodeMirror transaction; the cleanup is offline and undoable with the paste.
+Existing rules, exclusions, signed-URL guards and Markdown protection apply.
+If the edited tokens cannot be validated in document context, skip cleaning.
+The title pipeline sees the already-cleaned URLs; the direct YouTube paste
+handler uses the same planning logic before embedding. Other automation
+keeps its own behavior and settings; title enrichment remains asynchronous.
 
 ## Later stages
-- Opt-in paste coordination, preserving labels and existing automation.
 - Current-note and whole-vault previews; no implicit network or bulk writes.
 - Import processing only if separately enabled and tested.
 - Desktop regression tests and Community review before release.
 
 Issue #9 remains a separate technical work track. No minimum-version or
-release change in stages 1–3.
+release change in the cleaner stages completed so far.

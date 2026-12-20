@@ -1,4 +1,4 @@
-import { App, Modal, Setting, type ButtonComponent } from 'obsidian';
+import { App, Modal, Setting, type ButtonComponent, type ToggleComponent } from 'obsidian';
 import { cleanWebUrl } from '../web-links/cleaner/clean';
 import { BUILTIN_RULES, matchesParameter, type CleanerRule } from '../web-links/cleaner/rules';
 import type { CleanerSettings } from '../web-links/cleaner/settings';
@@ -72,10 +72,18 @@ class RuleModal extends Modal {
 
 export function renderCleanerSettings(app: App, el: HTMLElement, settings: CleanerSettings,
   t: Translate, save: () => Promise<void>, refresh: () => void): void {
+  let pasteToggle: ToggleComponent;
   new Setting(el).setName(t('cleanerEnabled')).setDesc(t('cleanerEnabledDesc'))
     .addToggle(toggle => toggle.setValue(settings.enabled).onChange(async v => {
-      settings.enabled = v; await save();
+      settings.enabled = v; pasteToggle.setDisabled(!v); await save();
     }));
+  new Setting(el).setName(t('cleanerAutoPaste')).setDesc(t('cleanerAutoPasteDesc'))
+    .addToggle(toggle => {
+      pasteToggle = toggle;
+      toggle.setValue(settings.cleanOnPaste).setDisabled(!settings.enabled).onChange(async v => {
+        settings.cleanOnPaste = v; await save();
+      });
+    });
   el.createEl('p', { text: t('cleanerManualHint') });
   new Setting(el).setName(t('cleanerBuiltin')).setHeading();
   for (const rule of BUILTIN_RULES) {

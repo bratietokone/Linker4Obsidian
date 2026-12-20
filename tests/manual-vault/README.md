@@ -13,7 +13,7 @@ checkout of the branch to test, with Node.js 22 and a graphical session:
     OBSIDIAN_E2E_VISIBLE=1 npm run test:workspace:run
 
 This runs validation, type checking, lint, build, fast tests, E2E structural
-checks, and **all 12 desktop suites (52 cases at the time of writing)** in
+checks, and **all 14 desktop suites (59 cases at the time of writing)** in
 one Obsidian instance against **~/Linker-Test/Linker-Test**. The workspace
 runner uses a custom Vitest global setup; it does not create another vault.
 With OBSIDIAN_E2E_VISIBLE=1, the entire desktop run is visible.
@@ -23,7 +23,7 @@ uniquely named configuration directory within this vault isolate automated
 plugin settings from manual settings. A generated note directory within the
 same vault contains all E2E-created notes. The startup smoke checks copied
 settings, explicit cleaning, undo/redo and reload, then resets the test
-configuration to defaults before the 52 regression cases attach to the
+configuration to defaults before the desktop regression cases attach to the
 same instance. Every suite verifies the actual live vault/configuration.
 Whole-vault conversions check the exact preview scope before applying.
 
@@ -61,6 +61,15 @@ Trust only this synthetic vault. On the first run, enable Community plugins
 if prompted; check that Linker is enabled. Reopen the vault after every
 build installation (the development bundle has the same version as the
 released plugin until the release version bump). Start in Examples/00 Start.
+
+For current-note cleaning, open the cleaner example in source mode. Enable
+Link Cleaner (paste cleaning may remain off) and run **Preview and clean links
+in current note**. Check full before/after destinations and removed parameters;
+deselect a link, cancel, then reopen and apply a selected subset. Verify only
+selected destinations change, labels and protected links remain intact, and
+Undo/Redo restores the entire batch in one step. With the master off the
+command must be unavailable. No title requests or YouTube embedding should
+be triggered by applying the preview.
 
 ## Layout
 

@@ -43,3 +43,12 @@
 .linker-cleaner-empty-hint:empty {
   display: none;
 }
+
+.linker-cleaner-batch-list {
+  max-height: 45vh;
+  overflow-y: auto;
+}
+
+.linker-cleaner-batch-list .setting-item-info {
+  min-width: 0;
+}

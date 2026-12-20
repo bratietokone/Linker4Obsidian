@@ -50,8 +50,20 @@ The title pipeline sees the already-cleaned URLs; the direct YouTube paste
 handler uses the same planning logic before embedding. Other automation
 keeps its own behavior and settings; title enrichment remains asynchronous.
 
+## Current-note preview
+**Preview and clean links in current note** is available in an unambiguous
+Markdown source editor when the master switch is enabled, independently of
+the paste setting. Show exact before/after destinations, removed parameters,
+and line numbers. All safe proposals start selected; each can be deselected,
+with select-all/none across paginated results. No network requests at any
+point and no writes until Apply; Cancel or Escape writes nothing. Use the existing conversion lock;
+recheck file identity, editor, note contents and cleaning rules, recompute
+proposals and validate the selected batch. Apply destination-only edits in
+a single undoable editor transaction, without title/YouTube conversion.
+The same batch planner backs paste cleanup and future vault previews.
+
 ## Later stages
-- Current-note and whole-vault previews; no implicit network or bulk writes.
+- Whole-vault preview; no implicit network or bulk writes.
 - Import processing only if separately enabled and tested.
 - Desktop regression tests and Community review before release.
 

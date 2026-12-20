@@ -12,7 +12,7 @@ describe('Linker external-link insert dialogs', () => {
 
   it('inserts a Wiki link from a manually entered absolute path', async () => {
     const filename = '/tmp/linker-e2e-report.pdf';
-    const result = await run(async ({ app, obsidianModule, lib: { pressKey, clickElement, waitUntil }, filename }) => {
+    const result = await run(async ({ app, obsidianModule, lib: { pressKey, waitUntil }, filename }) => {
       const plugin = app.plugins.plugins.linker;
       plugin.settings.language = 'en';
       plugin.settings.externalEnabled = true;
@@ -52,7 +52,14 @@ describe('Linker external-link insert dialogs', () => {
       const insert = [...document.querySelectorAll('.modal button')]
         .find(button => button.textContent?.trim() === 'Insert link');
       if (!insert) throw new Error('Insert link button was not found');
-      await clickElement({ element: insert });
+      // Activate the actual native button with trusted keyboard input.
+      // Coordinate clicks can miss a modal while its layout is settling.
+      insert.focus();
+      await waitUntil({
+        message: 'Insert link button did not receive focus',
+        predicate: () => document.activeElement === insert && !insert.disabled
+      });
+      await pressKey({ key: 'Enter' });
       await waitUntil({
         message: 'No external link was inserted by the dialog',
         predicate: () => view.editor.getValue().startsWith('[[external:')

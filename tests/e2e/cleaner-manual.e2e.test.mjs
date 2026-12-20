@@ -45,6 +45,13 @@ describe('Manual Link Cleaner in Obsidian', () => {
           editor.focus();
           const cursor = line => editor.setCursor({line,ch:3});
           const command = () => Boolean(app.commands.executeCommandById('linker:clean-web-link'));
+          // executeCommandById reports dispatch, not editorCheckCallback eligibility.
+          const available = () => {
+            const registered = app.commands.commands['linker:clean-web-link'];
+            if (typeof registered?.editorCheckCallback !== 'function')
+              throw new Error('Missing registered editor check callback');
+            return registered.editorCheckCallback(true, editor, view);
+          };
           const menu = () => {
             const items=[];
             app.workspace.trigger('editor-menu',{
@@ -55,7 +62,8 @@ describe('Manual Link Cleaner in Obsidian', () => {
           };
           const awaitContent = expected => waitUntil({message:'Cleaner content mismatch',predicate:()=>editor.getValue()===expected});
           cursor(0);
-          const disabledCommand = command();
+          const disabledCommand = available();
+          command();
           const disabledMenu = menu().length;
           const initiallyUnchanged = editor.getValue()===original;
           plugin.settings.cleaner.enabled=true;
@@ -84,7 +92,8 @@ describe('Manual Link Cleaner in Obsidian', () => {
           const protectedInvoked=command();
           const signedUnchanged=editor.getValue()===afterFirst;
           cursor(3);
-          const inlineCodeCommand=command();
+          const inlineCodeCommand=available();
+          command();
           const inlineCodeMenu=menu().length;
           cursor(1);
           const [disabledItem]=menu();

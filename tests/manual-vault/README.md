@@ -86,6 +86,19 @@ after each preview; a cancellation must not rewrite the note.
 | Entire vault | Run preview on the synthetic vault only, cancel and confirm no writes, then apply the selected changes. Restore examples with reset if needed. |
 | Persistence | Change settings, close/reopen the vault, confirm the settings remain, then run another build installation and verify persistence again. |
 
+For the Link Cleaner rule editor, check that a new empty rule has a disabled
+Apply button but no red errors. Enter `123` in Domains and Remove parameters:
+only Domains is invalid. Try multiple incorrect comma-separated entries
+(`https://example.com, example.com/page, *.example.com`) and verify that each
+has a specific explanation. Try `*, ref=123, *utm` in Remove parameters and an
+invalid value in Keep parameters; only those fields should show red errors.
+Correct the inputs and verify that the errors disappear immediately. Clearing
+both parameter fields after editing should disable Apply and explain why.
+A keep-only rule is valid. Global and potentially functional parameter
+warnings must remain advisory, with Apply enabled for valid rules.
+Check the same domain diagnostics and Apply behavior in Excluded domains.
+Verify the layout in light and dark themes and at a narrow settings width.
+
 Real clipboard shortcuts and the desktop shell/picker are not part of
 ordinary E2E. Native clipboard tests remain separate and opt-in: only after
 confirming Wayland VM isolation, shared clipboard disabled, no shared

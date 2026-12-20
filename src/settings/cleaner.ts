@@ -1,7 +1,9 @@
-import { App, Modal, Notice, Setting } from 'obsidian';
+import { App, Modal, Setting, type ButtonComponent } from 'obsidian';
 import { cleanWebUrl } from '../web-links/cleaner/clean';
 import { BUILTIN_RULES, matchesParameter, type CleanerRule } from '../web-links/cleaner/rules';
-import { parseList, validDomain, validPattern, type CleanerSettings } from '../web-links/cleaner/settings';
+import type { CleanerSettings } from '../web-links/cleaner/settings';
+import { validateCleanerDraft, validateCleanerField } from '../web-links/cleaner/validation';
+import { addCleanerField } from './cleaner-validation';
 import type { TranslationKey } from '../locales';
 
 type Translate = (key: TranslationKey) => string;
@@ -12,20 +14,26 @@ class RuleModal extends Modal {
   onOpen(): void {
     const el = this.contentEl, t = this.t;
     let domains = this.rule.domains.join(', '), remove = this.rule.remove.join(', '), keep = (this.rule.keep ?? []).join(', ');
-    let url = '';
-    const draft = (): CleanerRule | null => {
-      const d = parseList(domains), r = parseList(remove), k = parseList(keep);
-      return d.every(validDomain) && r.every(validPattern) && k.every(validPattern) && (r.length || k.length)
-        ? { id: this.rule.id, domains: d, remove: r, keep: k } : null;
-    };
+    let url = '', parametersEdited = false;
+    let apply!: ButtonComponent;
+    const draft = () => validateCleanerDraft(this.rule.id, domains, remove, keep);
     const update = (): void => {
-      const next = draft();
+      const validation = draft(), next = validation.rule;
+      showDomainErrors(validation.domains.issues);
+      showRemoveErrors(validation.remove.issues);
+      showKeepErrors(validation.keep.issues);
+      const emptyMessage = validation.empty ? t('cleanerRuleRequired') : '';
+      const showEmptyError = parametersEdited && validation.empty;
+      emptyHint.classList.toggle('linker-cleaner-field-error', showEmptyError);
+      emptyHint.classList.toggle('setting-item-description', !showEmptyError);
+      if (emptyHint.textContent !== emptyMessage) emptyHint.setText(emptyMessage);
+      apply.setDisabled(!next);
       output.empty();
-      if (!next) { output.createEl('p', { text: t('cleanerInvalid') }); return; }
-      if (!next.domains.length && next.remove.length) output.createEl('p', { text: t('cleanerGlobalWarning') });
+      if (!next) return;
+      if (!next.domains.length && next.remove.length) output.createEl('p', { text: t('cleanerGlobalWarning'), cls: 'linker-cleaner-warning' });
       const risky = ['id', 'v', 'q', 'page', 'lang', 'redirect', 'search', 'sort', 'filter', 't']
         .filter(name => next.remove.some(pattern => matchesParameter(name, pattern)));
-      if (risky.length) output.createEl('p', { text: t('cleanerRiskWarning') + ': ' + risky.join(', ') });
+      if (risky.length) output.createEl('p', { text: t('cleanerRiskWarning') + ': ' + risky.join(', '), cls: 'linker-cleaner-warning' });
       if (!url) return;
       const result = cleanWebUrl(url, { ...this.settings,
         customRules: [...this.settings.customRules.filter(r => r.id !== next.id), next] });
@@ -36,23 +44,28 @@ class RuleModal extends Modal {
       if (result.removed.length) output.createEl('p', { text: t('cleanerPreviewRemoved') + ': ' + result.removed.join(', ') });
     };
     el.createEl('h2', { text: t('cleanerRule') });
-    new Setting(el).setName(t('cleanerDomains')).setDesc(t('cleanerDomainsDesc'))
-      .addText(field => field.setValue(domains).onChange(v => { domains = v; update(); }));
-    new Setting(el).setName(t('cleanerRemove')).setDesc(t('cleanerPatternsDesc'))
-      .addText(field => field.setValue(remove).onChange(v => { remove = v; update(); }));
-    new Setting(el).setName(t('cleanerKeep')).setDesc(t('cleanerPatternsDesc'))
-      .addText(field => field.setValue(keep).onChange(v => { keep = v; update(); }));
+    const showDomainErrors = addCleanerField(new Setting(el).setName(t('cleanerDomains')).setDesc(t('cleanerDomainsDesc')),
+      domains, t, v => { domains = v; update(); });
+    const showRemoveErrors = addCleanerField(new Setting(el).setName(t('cleanerRemove')).setDesc(t('cleanerPatternsDesc')),
+      remove, t, v => { remove = v; parametersEdited = true; update(); });
+    const showKeepErrors = addCleanerField(new Setting(el).setName(t('cleanerKeep')).setDesc(t('cleanerPatternsDesc')),
+      keep, t, v => { keep = v; parametersEdited = true; update(); });
+    const emptyHint = el.createDiv({ cls: 'linker-cleaner-empty-hint setting-item-description' });
+    emptyHint.setAttribute('aria-live', 'polite');
     new Setting(el).setName(t('cleanerPreview')).setDesc(t('cleanerPreviewDesc'))
       .addText(field => field.setPlaceholder('https://example.com/?id=42&utm_source=test').onChange(v => { url = v; update(); }));
     const output = el.createDiv({ cls: 'linker-cleaner-preview' });
-    update();
     new Setting(el).addButton(b => b.setButtonText(t('cancel')).onClick(() => this.close()))
-      .addButton(b => b.setButtonText(t('apply')).setCta().onClick(async () => {
-        const next = draft();
-        if (!next) { new Notice(t('cleanerInvalid')); return; }
-        await this.commit(next);
-        this.close();
-      }));
+      .addButton(b => {
+        apply = b;
+        b.setButtonText(t('apply')).setCta().onClick(async () => {
+          const next = draft().rule;
+          if (!next) { update(); return; }
+          await this.commit(next);
+          this.close();
+        });
+      });
+    update();
   }
   onClose(): void { this.contentEl.empty(); }
 }
@@ -74,13 +87,24 @@ export function renderCleanerSettings(app: App, el: HTMLElement, settings: Clean
       }));
   }
   let excluded = settings.excludedDomains.join(', ');
-  new Setting(el).setName(t('cleanerExcluded')).setDesc(t('cleanerExcludedDesc'))
-    .addText(field => field.setValue(excluded).onChange(v => { excluded = v; }))
-    .addButton(b => b.setButtonText(t('apply')).onClick(async () => {
-      const domains = parseList(excluded);
-      if (!domains.every(validDomain)) { new Notice(t('cleanerInvalid')); return; }
-      settings.excludedDomains = domains; await save();
-    }));
+  let applyExcluded!: ButtonComponent;
+  const excludedSetting = new Setting(el).setName(t('cleanerExcluded')).setDesc(t('cleanerExcludedDesc'));
+  const checkExclusions = () => {
+    const validation = validateCleanerField(excluded, 'domain');
+    showExcludedErrors(validation.issues);
+    applyExcluded.setDisabled(validation.issues.length > 0);
+    return validation;
+  };
+  const showExcludedErrors = addCleanerField(excludedSetting, excluded, t, v => { excluded = v; checkExclusions(); });
+  excludedSetting.addButton(b => {
+    applyExcluded = b;
+    b.setButtonText(t('apply')).onClick(async () => {
+      const { values, issues } = checkExclusions();
+      if (issues.length) return;
+      settings.excludedDomains = values; await save();
+    });
+  });
+  checkExclusions();
   new Setting(el).setName(t('cleanerCustom')).setHeading();
   const edit = (rule: CleanerRule) => new RuleModal(app, rule, t, settings, async next => {
     settings.customRules = [...settings.customRules.filter(r => r.id !== next.id), next];

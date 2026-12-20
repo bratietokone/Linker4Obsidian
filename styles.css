@@ -7,3 +7,39 @@
   overflow-wrap: anywhere;
   user-select: text;
 }
+
+.linker-cleaner-field {
+  display: flex;
+  flex-direction: column;
+  width: 16em;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.linker-cleaner-field input {
+  width: 100%;
+  min-width: 0;
+}
+
+.linker-cleaner-field input[aria-invalid="true"] {
+  border-color: var(--text-error);
+}
+
+.linker-cleaner-field-error {
+  color: var(--text-error);
+  font-size: var(--font-ui-small);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.linker-cleaner-field-error:not(:empty) {
+  margin-top: 4px;
+}
+
+.linker-cleaner-warning {
+  color: var(--text-warning);
+}
+
+.linker-cleaner-empty-hint:empty {
+  display: none;
+}

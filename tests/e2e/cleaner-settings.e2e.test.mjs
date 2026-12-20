@@ -23,10 +23,21 @@ describe('Link Cleaner in the isolated Obsidian vault', () => {
       const row = (scope, text) => ensure([...scope.querySelectorAll('.setting-item')]
         .find(el=>label(el.querySelector('.setting-item-name') ?? el)===text), 'Missing setting: ' + text);
       const toggle = text => ensure(row(document,text).querySelector('.checkbox-container'), 'Missing toggle: ' + text);
+      const field = (scope, text) => ensure(row(scope,text).querySelector('input[type="text"]'), 'Missing input: ' + text);
       const fill = (scope, text, value) => {
-        const input = ensure(row(scope,text).querySelector('input[type="text"]'), 'Missing input: ' + text);
+        const input = field(scope,text);
         input.value = value;
         input.dispatchEvent(new Event('input',{bubbles:true}));
+      };
+      const assertField = (scope, name, ...messages) => {
+        const input = field(scope,name);
+        const error = ensure(row(scope,name).querySelector('.linker-cleaner-field-error'), 'Missing error element: ' + name);
+        ensure(input.getAttribute('aria-describedby')?.split(' ').includes(error.id), 'Error not associated with ' + name);
+        ensure(messages.length ? input.getAttribute('aria-invalid')==='true' : !input.hasAttribute('aria-invalid'),
+          'Wrong field validity: ' + name);
+        const actual = label(error);
+        if (!messages.length) ensure(!actual, 'Stale error: ' + name);
+        else for (const message of messages) ensure(actual?.includes(message), 'Missing diagnostic: ' + message);
       };
       const ruleModal = () => [...document.querySelectorAll('.modal')]
         .find(el=>el.querySelector('h2')?.textContent?.trim()==='Edit cleaning rule');
@@ -64,30 +75,67 @@ describe('Link Cleaner in the isolated Obsidian vault', () => {
         toggle('YouTube tracking parameters').click();
         await saved(v=>v.disabledBuiltinIds.includes('youtube-share'),'YouTube change was not saved');
 
-        fill(document,'Excluded domains','bad/domain');
-        button(row(document,'Excluded domains'),'Apply').click();
-        await waitUntil({message:'Invalid exclusion was not rejected',
-          predicate:()=>[...document.querySelectorAll('.notice')].some(el=>label(el)?.includes('Invalid domain'))});
+        fill(document,'Excluded domains','bad/domain, 123, example.org');
+        const exclusionApply = button(row(document,'Excluded domains'),'Apply');
+        assertField(document,'Excluded domains','bad/domain','without a path','123','valid domain');
+        ensure(exclusionApply.disabled,'Invalid exclusion Apply was not disabled');
+        exclusionApply.click();
         ensure(plugin.settings.cleaner.excludedDomains.length===0,'Invalid exclusion saved');
         fill(document,'Excluded domains',' Example.NET, example.net ');
-        button(row(document,'Excluded domains'),'Apply').click();
+        assertField(document,'Excluded domains');
+        ensure(!exclusionApply.disabled,'Exclusion Apply stayed disabled after correction');
+        exclusionApply.click();
         await saved(v=>JSON.stringify(v.excludedDomains)==='["example.net"]','Exclusion was not normalized and saved');
 
         button(document,'Add rule').click();
         let modal = await awaitModal();
-        fill(modal,'Domains','bad/domain');
-        fill(modal,'Remove parameters','ref');
-        button(modal,'Apply').click();
+        const apply = button(modal,'Apply');
+        ensure(apply.disabled,'Empty new draft can be saved');
+        ensure(![...modal.querySelectorAll('.linker-cleaner-field-error')].some(el=>label(el)), 'New empty draft shows an error');
+        assertField(modal,'Domains');
+        assertField(modal,'Remove parameters');
+        assertField(modal,'Keep parameters');
+
+        fill(modal,'Domains','123');
+        fill(modal,'Remove parameters','123');
+        assertField(modal,'Domains','123','valid domain');
+        assertField(modal,'Remove parameters');
+        ensure(apply.disabled,'Invalid domain Apply was not disabled');
+        apply.click();
         ensure(ruleModal() && plugin.settings.cleaner.customRules.length===0,'Invalid rule accepted');
+        fill(modal,'Domains','HTTPS://example.org, example.org/page, *.example.org, example.org:443');
+        assertField(modal,'Domains','HTTPS://example.org','without a protocol','example.org/page','without a path',
+          '*.example.org','subdomains are included automatically','example.org:443','without a port');
         fill(modal,'Domains','EXAMPLE.ORG');
-        fill(modal,'Remove parameters','*');
-        button(modal,'Apply').click();
+        assertField(modal,'Domains');
+        ensure(!apply.disabled,'Valid numerical parameter was rejected');
+        fill(modal,'Remove parameters','*, ref=123, *utm');
+        fill(modal,'Keep parameters','my param');
+        assertField(modal,'Remove parameters','A bare *','ref=123','parameter name only','*utm','at the end');
+        assertField(modal,'Keep parameters','my param','Use letters');
+        assertField(modal,'Domains');
+        ensure(apply.disabled,'Invalid pattern Apply was not disabled');
+        apply.click();
         ensure(ruleModal() && plugin.settings.cleaner.customRules.length===0,'Invalid pattern accepted');
+        fill(modal,'Remove parameters','');
+        assertField(modal,'Remove parameters');
+        ensure(apply.disabled,'Invalid keep pattern can be saved');
+        fill(modal,'Keep parameters','');
+        assertField(modal,'Keep parameters');
+        ensure(label(modal.querySelector('.linker-cleaner-empty-hint.linker-cleaner-field-error'))?.includes('at least one parameter'),
+          'Missing empty rule error');
+        ensure(apply.disabled,'Empty edited draft can be saved');
+        fill(modal,'Keep parameters','id');
+        ensure(!apply.disabled,'Keep-only rule was rejected');
+        ensure(!label(modal.querySelector('.linker-cleaner-empty-hint')),'Empty warning stayed visible');
+        fill(modal,'Keep parameters','');
         fill(modal,'Domains','');
         fill(modal,'Remove parameters','com, id');
         fill(modal,'Test URL','https://example.com/?com=123&id=42');
-        ensure(label(modal).includes('applies to all sites'),'Missing global warning');
-        ensure(label(modal).includes('Potentially functional parameters'),'Missing functional warning');
+        const warnings = [...modal.querySelectorAll('.linker-cleaner-warning')].map(label);
+        ensure(warnings.some(text=>text?.includes('applies to all sites')),'Missing global warning');
+        ensure(warnings.some(text=>text?.includes('Potentially functional parameters')),'Missing functional warning');
+        ensure(!apply.disabled,'Advisory warning prevented Apply');
         ensure(label(modal.querySelector('.linker-cleaner-preview-url'))==='https://example.com/','Incorrect preview');
         fill(modal,'Keep parameters','id');
         ensure(label(modal.querySelector('.linker-cleaner-preview-url'))==='https://example.com/?id=42','Keep priority failed');
@@ -138,31 +186,52 @@ describe('Link Cleaner in the isolated Obsidian vault', () => {
   });
 
   it.each([
-    ['en','Link Cleaner','Enable link cleaning'],
-    ['ru','Очистка ссылок','Включить очистку ссылок'],
-    ['es','Limpieza de enlaces','Activar limpieza de enlaces'],
-    ['zh-CN','链接清理','启用链接清理']
-  ])('shows the section and master switch in %s', async (language, section, master) => {
-    const found = await run(async ({app, language, section, master}) => {
+    ['en','Link Cleaner','Enable link cleaning','Add rule','Edit cleaning rule','Domains','Apply','Cancel',
+      'Enter a valid domain, for example example.com.'],
+    ['ru','Очистка ссылок','Включить очистку ссылок','Добавить правило','Редактор правила очистки','Домены','Применить','Отмена',
+      'Укажите корректный домен, например example.com.'],
+    ['es','Limpieza de enlaces','Activar limpieza de enlaces','Añadir regla','Editar regla de limpieza','Dominios','Aplicar','Cancelar',
+      'Introduce un dominio válido, por ejemplo example.com.'],
+    ['zh-CN','链接清理','启用链接清理','添加规则','编辑清理规则','域名','应用','取消',
+      '请输入有效的域名，例如 example.com。']
+  ])('shows the section, master switch and localized diagnostic in %s', async (language, section, master, add, title, domains, apply, cancel, diagnostic) => {
+    const found = await run(async ({app, lib:{waitUntil}, language, section, master, add, title, domains, apply, cancel, diagnostic}) => {
       const plugin = app.plugins.plugins.linker;
       const previous = plugin.settings.language;
+      const button = (scope, text) => [...scope.querySelectorAll('button')].find(el=>el.textContent?.trim()===text);
+      const editor = () => [...document.querySelectorAll('.modal')].find(el=>el.querySelector('h2')?.textContent?.trim()===title);
       try {
         plugin.settings.language = language;
         await plugin.saveSettings();
         app.setting.open();
         app.setting.openTabById('linker');
-        const tab = [...document.querySelectorAll('.modal button')].find(el=>el.textContent?.trim()===section);
+        const tab = button(document,section);
         if (!tab) return false;
         tab.click();
-        return [...document.querySelectorAll('.setting-item')].some(el=>
+        const masterFound = [...document.querySelectorAll('.setting-item')].some(el=>
           el.querySelector('.setting-item-name')?.textContent?.trim()===master &&
           Boolean(el.querySelector('.checkbox-container')));
+        const addButton = button(document,add);
+        if (!masterFound || !addButton) return false;
+        addButton.click();
+        await waitUntil({message:'Localized rule editor did not appear',predicate:()=>Boolean(editor())});
+        const modal = editor();
+        const field = [...modal.querySelectorAll('.setting-item')].find(el=>
+          el.querySelector('.setting-item-name')?.textContent?.trim()===domains);
+        const input = field?.querySelector('input[type="text"]');
+        if (!input) return false;
+        input.value = '123';
+        input.dispatchEvent(new Event('input',{bubbles:true}));
+        return field.querySelector('.linker-cleaner-field-error')?.textContent?.includes(diagnostic) &&
+          input.getAttribute('aria-invalid')==='true' && button(modal,apply)?.disabled===true;
       } finally {
+        const modal = editor();
+        if (modal) button(modal,cancel)?.click();
         app.setting.close();
         plugin.settings.language = previous;
         await plugin.saveSettings();
       }
-    }, {language, section, master});
+    }, {language, section, master, add, title, domains, apply, cancel, diagnostic});
     expect(found).toBe(true);
   });
 

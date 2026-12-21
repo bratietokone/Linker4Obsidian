@@ -44,11 +44,7 @@
   display: none;
 }
 
-.linker-cleaner-batch-list .setting-item-info {
-  min-width: 0;
-}
-
-/* A wider, native-themed preview with a single scrollable list. */
+/* Shared native-themed preview. Only the list scrolls. */
 .modal.linker-cleaner-modal {
   width: min(840px, 94vw);
   max-width: 94vw;
@@ -71,13 +67,23 @@
   flex: 0 0 auto;
 }
 
-.linker-cleaner-modal .linker-cleaner-header h2,
-.linker-cleaner-modal .linker-cleaner-header h3 {
-  margin: 0 0 var(--size-4-2);
+.linker-cleaner-title {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-2);
+  margin-bottom: var(--size-4-2);
+}
+
+.linker-cleaner-title h2 {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .linker-cleaner-modal .linker-cleaner-header p {
   margin: var(--size-4-2) 0;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
 }
 
 .linker-cleaner-modal .linker-cleaner-batch-list {
@@ -85,38 +91,106 @@
   min-height: 0;
   max-height: none;
   overflow-y: auto;
-  padding-inline-end: var(--size-4-2);
+  padding: var(--size-4-3) var(--size-4-2) var(--size-4-3) 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-2);
+  border-top: 1px solid var(--background-modifier-border);
+}
+
+.linker-cleaner-modal .linker-cleaner-batch-list > * {
+  flex-shrink: 0;
 }
 
 .linker-cleaner-modal .linker-cleaner-footer {
   border-top: 1px solid var(--background-modifier-border);
+  padding-top: var(--size-4-2);
 }
 
 .linker-cleaner-modal .linker-cleaner-header .setting-item,
 .linker-cleaner-modal .linker-cleaner-footer .setting-item {
-  padding: var(--size-4-2) 0;
+  padding: var(--size-4-1) 0;
+  border: 0;
   flex-wrap: wrap;
   gap: var(--size-4-2);
 }
 
-.linker-cleaner-modal .linker-cleaner-back .setting-item-control {
-  justify-content: flex-start;
-  width: 100%;
+.linker-cleaner-modal .linker-cleaner-header .setting-item-control,
+.linker-cleaner-modal .linker-cleaner-footer .setting-item-control {
+  flex-wrap: wrap;
 }
 
-.linker-cleaner-modal .linker-cleaner-back .setting-item-info {
+.linker-cleaner-modal .linker-cleaner-footer > .setting-item:last-child .setting-item-info,
+.linker-cleaner-modal .linker-cleaner-header .setting-item-info:empty,
+.linker-cleaner-modal .linker-cleaner-back .setting-item-info,
+.linker-cleaner-modal .linker-cleaner-search-toolbar .setting-item-info,
+.linker-cleaner-modal .linker-cleaner-toolbar .setting-item-info {
   display: none;
+}
+
+.linker-cleaner-modal .linker-cleaner-footer > .setting-item:last-child .setting-item-control {
+  flex: 1 1 100%;
+  justify-content: flex-end;
+  padding: 0;
+}
+
+.linker-cleaner-modal .linker-cleaner-back .setting-item-control {
+  padding: 0;
+  gap: 0;
+}
+
+.linker-cleaner-modal .linker-cleaner-back button {
+  padding: var(--size-4-1);
+  min-width: var(--size-4-8);
 }
 
 .linker-cleaner-modal .setting-item[hidden] {
   display: none;
 }
 
-.linker-cleaner-modal .setting-item-control {
+.linker-cleaner-counters,
+.linker-cleaner-toolbar {
+  display: flex;
+  align-items: center;
   flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--size-4-2);
+  font-size: var(--font-ui-small);
 }
 
-.linker-cleaner-modal .setting-item-info {
+.linker-cleaner-counters {
+  padding: var(--size-4-2) 0;
+  color: var(--text-normal);
+  font-variant-numeric: tabular-nums;
+}
+
+.linker-cleaner-modal .linker-cleaner-toolbar .linker-cleaner-summary {
+  margin: 0;
+  color: var(--text-normal);
+  font-variant-numeric: tabular-nums;
+}
+
+.linker-cleaner-modal .linker-cleaner-search-toolbar .setting-item-control {
+  flex: 1 1 100%;
+  width: 100%;
+  padding: 0;
+}
+
+.linker-cleaner-modal .linker-cleaner-search-toolbar input[type="text"] {
+  flex: 1 1 12em;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.linker-cleaner-note-identity {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  margin-bottom: var(--size-4-2);
+}
+
+.linker-cleaner-note-folder {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
   overflow-wrap: anywhere;
 }
 
@@ -125,22 +199,85 @@
   accent-color: var(--interactive-accent);
   flex-shrink: 0;
   margin: 0;
+  align-self: start;
+  justify-self: start;
 }
 
-.linker-cleaner-link-row {
-  align-items: flex-start;
+.linker-cleaner-modal .linker-cleaner-note-row,
+.linker-cleaner-modal .linker-cleaner-link-row {
+  display: grid;
+  align-items: start;
+  gap: var(--size-4-2);
+  margin: 0;
+  padding: var(--size-4-3);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  min-width: 0;
+}
+
+.linker-cleaner-modal .linker-cleaner-note-row {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+
+.linker-cleaner-modal .linker-cleaner-note-row .setting-item-info {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  overflow-wrap: anywhere;
+}
+
+.linker-cleaner-modal .linker-cleaner-note-row .setting-item-name {
+  font-weight: var(--font-medium);
+}
+
+.linker-cleaner-modal .linker-cleaner-note-row .setting-item-control {
+  padding: 0;
+  margin: 0;
+}
+
+.linker-cleaner-modal .linker-cleaner-link-row {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+.linker-cleaner-modal .linker-cleaner-link-row > .linker-cleaner-checkbox {
+  grid-column: 1;
+  grid-row: 1;
+}
+
+.linker-cleaner-modal .linker-cleaner-link-row .setting-item-info {
+  display: contents;
+}
+
+.linker-cleaner-modal .linker-cleaner-link-row .setting-item-name {
+  grid-column: 2;
+  grid-row: 1;
+  font-weight: var(--font-medium);
+}
+
+.linker-cleaner-modal .linker-cleaner-link-row .setting-item-description {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  min-width: 0;
+  width: 100%;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.linker-cleaner-modal .linker-cleaner-link-row .setting-item-control {
+  display: none;
 }
 
 .linker-cleaner-comparison {
-  margin-top: var(--size-4-2);
+  width: 100%;
+  box-sizing: border-box;
   background: var(--background-secondary);
-  border: 1px solid var(--background-modifier-border);
-  border-radius: var(--radius-m);
+  border-radius: var(--radius-s);
 }
 
 .linker-cleaner-url-block {
   padding: var(--size-4-2);
   color: var(--text-normal);
+  min-width: 0;
 }
 
 .linker-cleaner-url-block + .linker-cleaner-url-block {
@@ -153,13 +290,26 @@
   margin-bottom: var(--size-4-1);
 }
 
+.linker-cleaner-comparison .linker-cleaner-preview-url {
+  font-family: var(--font-monospace);
+  font-size: var(--font-ui-small);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* Keep removed text readable in either theme. Strike-through and a subtle
+ * tint communicate deletion without relying on red/green text alone. */
 .linker-cleaner-before del {
-  color: var(--text-error);
+  color: var(--text-normal);
   text-decoration: line-through;
+  text-decoration-color: var(--text-error);
+  background: color-mix(in srgb, var(--text-error) 12%, transparent);
+  border-radius: 2px;
 }
 
 .linker-cleaner-after .linker-cleaner-preview-url {
-  color: var(--text-success);
+  color: var(--text-normal);
 }
 
 .linker-cleaner-removed {
@@ -178,16 +328,43 @@
   overflow-wrap: anywhere;
 }
 
+.linker-cleaner-modal button.mod-cta:disabled {
+  background: var(--interactive-normal);
+  color: var(--text-muted);
+  box-shadow: none;
+}
+
+.linker-cleaner-confirm-warning {
+  margin: 0;
+  padding: var(--size-4-3);
+  color: var(--text-normal);
+  border-inline-start: 3px solid var(--text-warning);
+  background: var(--background-secondary);
+  border-radius: var(--radius-s);
+  overflow-wrap: anywhere;
+}
+
 .linker-cleaner-metric {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
   gap: var(--size-4-2);
-  padding: var(--size-4-2) 0;
-  border-bottom: 1px solid var(--background-modifier-border);
+  padding: var(--size-4-2) var(--size-4-3);
+  border-radius: var(--radius-s);
+  background: var(--background-secondary);
 }
 
 .linker-cleaner-metric strong {
   font-size: var(--font-ui-large);
   font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 480px) {
+  .linker-cleaner-modal .linker-cleaner-note-row {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .linker-cleaner-modal .linker-cleaner-note-row .setting-item-control {
+    grid-column: 2;
+    justify-content: flex-start;
+  }
 }

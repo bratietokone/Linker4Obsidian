@@ -12,9 +12,15 @@ class Element {
   createDiv(opts){return this.createEl('div',opts)}
   createSpan(opts){return this.createEl('span',opts)}
   addClass(cls){this.cls+=' '+cls}
+  setAttribute(name,value){(this.attrs??={})[name]=value}
+  prepend(el){this.children.unshift(el)}
   setText(text){this.text=text}
 }
 class Control {
+  constructor(){this.buttonEl=new Element();this.inputEl=new Element()}
+  setIcon(icon){this.icon=icon;return this}
+  setTooltip(text){this.tooltip=text;return this}
+  setPlaceholder(text){this.placeholder=text;return this}
   setButtonText(text){this.text=text;return this}
   setValue(value){this.value=value;return this}
   setDisabled(value){this.disabled=value;return this}
@@ -106,7 +112,7 @@ function fixture(initial=raw){
   controller.register({addCommand:c=>{commands[c.id]=c}});
   const invoke=(checking=false)=>commands['clean-current-note'].editorCheckCallback(checking,editor,view);
   const allSettings=el=>[...el.settings,...el.children.flatMap(allSettings)];
-  const control=label=>allSettings(opened.contentEl).flatMap(row=>row.controls).find(c=>c.text===label);
+  const control=label=>allSettings(opened.contentEl).flatMap(row=>row.controls).find(c=>c.text===label||c.buttonEl.attrs?.['aria-label']===label);
   const rows=()=>opened.contentEl.children.find(el=>el.cls==='linker-cleaner-batch-list')?.settings??[];
   const close=()=>opened?.close();
   notices.length=0;

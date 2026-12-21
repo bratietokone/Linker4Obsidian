@@ -11,9 +11,15 @@ class Element {
   createDiv(opts){return this.createEl('div',opts)}
   createSpan(opts){return this.createEl('span',opts)}
   addClass(cls){this.cls+=' '+cls}
+  setAttribute(name,value){(this.attrs??={})[name]=value}
+  prepend(el){this.children.unshift(el)}
   setText(text){this.text=text}
 }
 class Control {
+  constructor(){this.buttonEl=new Element();this.inputEl=new Element()}
+  setIcon(icon){this.icon=icon;return this}
+  setTooltip(text){this.tooltip=text;return this}
+  setPlaceholder(text){this.placeholder=text;return this}
   setButtonText(text){this.text=text;return this}
   setValue(value){this.value=value;return this}
   setDisabled(value){this.disabled=value;return this}
@@ -82,9 +88,9 @@ function fixture(){
   controller.register({addCommand:c=>{commands[c.id]=c}});
   const invoke=(checking=false)=>commands['clean-entire-vault'].checkCallback(checking);
   const allSettings=el=>[...el.settings,...el.children.flatMap(allSettings)];
-  const control=label=>opened&&allSettings(opened.contentEl).flatMap(row=>row.controls).find(c=>c.text===label);
+  const control=label=>opened&&allSettings(opened.contentEl).flatMap(row=>row.controls).find(c=>c.text===label||c.buttonEl.attrs?.['aria-label']===label);
   const rows=()=>opened?.contentEl.children.find(el=>el.cls==='linker-cleaner-batch-list')?.settings??[];
-  const review=()=>waitFor(()=>!!control('Continue to confirmation'),'Review missing');
+  const review=()=>waitFor(()=>!!control('Continue'),'Review missing');
   const report=()=>waitFor(()=>!!control('Close'),'Report missing');
   const released=()=>waitFor(()=>!busy,'Lock not released');
   return {settings,files,contents,editor,writes,controller,invoke,control,rows,review,report,released,
@@ -93,19 +99,19 @@ function fixture(){
 (async()=>{
   {
     const f=fixture();assert.equal(f.invoke(true),true);assert.equal(opened,undefined);assert.equal(f.invoke(),true);
-    await f.review();assert.equal(f.control('Continue to confirmation').disabled,true);assert.equal(f.invoke(true),false);
+    await f.review();assert.equal(f.control('Continue').disabled,true);assert.equal(f.invoke(true),false);
     assert.deepEqual(f.rows().map(row=>row.name),['a.md','b.md']);assert.deepEqual(f.writes,[]);
-    const a=f.rows()[0];a.controls[0].click(); // Review links
+    const a=f.rows()[0];a.controls[0].click(); // Links
     assert.deepEqual(f.rows().map(row=>row.name),['Line 1','Line 2']);f.rows()[1].controls[0].change(true);
-    assert.equal(f.control('Continue to confirmation'),undefined,'Detail can apply vault changes');
+    assert.equal(f.control('Continue'),undefined,'Detail can apply vault changes');
     assert.equal(f.transactions,0);assert.deepEqual(f.writes,[]);
-    f.control('Cancel selection').click();assert.equal(f.rows()[0].controls[1].indeterminate,false);
+    f.control('Cancel').click();assert.equal(f.rows()[0].controls[1].indeterminate,false);
     f.rows()[0].controls[0].click();f.rows()[1].controls[0].change(true);
     f.control('Confirm selection').click();assert.equal(f.rows()[0].controls[1].indeterminate,true);
-    f.rows()[1].controls[1].change(true);f.control('Continue to confirmation').click();
+    f.rows()[1].controls[1].change(true);f.control('Continue').click();
     assert.equal(f.transactions,0);assert.deepEqual(f.writes,[]);
     f.control('Back to notes').click();assert.equal(f.rows()[0].controls[1].indeterminate,true);
-    assert.equal(f.rows()[1].controls[1].checked,true);f.control('Continue to confirmation').click();
+    assert.equal(f.rows()[1].controls[1].checked,true);f.control('Continue').click();
     f.control('Clean 3 links').click();
     await f.report();assert.equal(f.editor.text,A+'\n'+BC);assert.equal(f.transactions,1);
     assert.equal(f.contents.get(f.files[1]),AC+'\n'+BC);assert.deepEqual(f.writes,['b.md']);
@@ -115,7 +121,7 @@ function fixture(){
     const f=fixture();f.invoke();await f.review();
     f.rows()[0].controls[0].click();f.rows()[0].controls[0].change(true);f.control('Back to notes').click();
     assert.equal(f.rows()[0].controls[1].indeterminate,true);
-    f.control('Continue to confirmation').click();f.control('Cancel').click();await f.released();
+    f.control('Continue').click();f.control('Cancel').click();await f.released();
     assert.equal(f.editor.text,raw);assert.equal(f.transactions,0);assert.deepEqual(f.writes,[]);
   }
   {

@@ -4,7 +4,7 @@ import { tr } from '../../locales/translate';
 import type { LinkerSettings } from '../../settings/model';
 import type { VaultScan, VaultSelection, VaultCleaningReport, CleaningIssue } from './vault-operation';
 import { renderCleaningRow } from './preview-row';
-import { addCleanerCheckbox, cleanerLayout } from './preview-layout';
+import { addCleanerCheckbox, cleanerLayout, cleanerNotePath, renderCleanerNoteIdentity } from './preview-layout';
 
 const NOTES_PER_PAGE = 20;
 const LINKS_PER_PAGE = 50;
@@ -80,36 +80,44 @@ export class CleanerVaultModal extends Modal {
     header.createEl('p', { text: this.translateCleaner('cleanerVaultDescription') });
     if (scan.issues.length)
       header.createEl('p', { text: this.translateCleaner('cleanerVaultScanSkipped', { count: scan.issues.length }), cls: 'setting-item-description' });
-    const summary = header.createEl('p', { cls: 'setting-item-description' });
+    const counters = header.createDiv({ cls: 'linker-cleaner-counters' });
+    const noteCount = counters.createSpan();
+    const linkCount = counters.createSpan();
     const total = notes.reduce((sum, note) => sum + note.changes.length, 0);
     const setNote = (index: number, enabled: boolean) => {
       if (enabled) this.selectedLinksByNote.set(index, new Set(notes[index].changes.map((_, i) => i)));
       else this.selectedLinksByNote.delete(index);
     };
     let refresh = () => {};
-    new Setting(header).addButton(btn => btn.setButtonText(this.translateCleaner('cleanerVaultSelectAll')).onClick(() => {
-      notes.forEach((_, i) => setNote(i, true)); refresh();
-    })).addButton(btn => btn.setButtonText(this.translateCleaner('cleanerVaultDeselectAll')).onClick(() => {
-      this.selectedLinksByNote.clear(); refresh();
-    }));
-    new Setting(header).setName(this.translateCleaner('cleanerVaultSearch')).addText(input => input
-      .setValue(this.query).onChange(value => { this.query = value; this.notePage = 0; list.scrollTop = 0; refresh(); }));
+    const toolbar = new Setting(header).addText(input => {
+      input.setPlaceholder(this.translateCleaner('cleanerVaultSearch')).setValue(this.query)
+        .onChange(value => { this.query = value; this.notePage = 0; list.scrollTop = 0; refresh(); });
+      input.inputEl.setAttribute('aria-label', this.translateCleaner('cleanerVaultSearch'));
+    }).addButton(btn => btn.setButtonText(this.translateCleaner('cleanerVaultSelectAll'))
+      .setTooltip(this.translateCleaner('cleanerVaultSelectAllScope')).onClick(() => {
+        notes.forEach((_, i) => setNote(i, true)); refresh();
+      })).addButton(btn => btn.setButtonText(this.translateCleaner('cleanerVaultDeselectAll'))
+      .setTooltip(this.translateCleaner('cleanerVaultDeselectAllScope')).onClick(() => {
+        this.selectedLinksByNote.clear(); refresh();
+      }));
+    toolbar.settingEl.addClass('linker-cleaner-search-toolbar');
     const navigation = this.pagination(footer, () => { this.notePage--; list.scrollTop = 0; refresh(); },
       () => { this.notePage++; list.scrollTop = 0; refresh(); });
     let proceed!: ButtonComponent;
     new Setting(footer)
-      .addButton(btn => btn.setButtonText(this.translateCleaner('cancel')).onClick(() => this.close()))
       .addButton(btn => {
         proceed = btn.setButtonText(this.translateCleaner('cleanerVaultContinue')).setCta().onClick(() => {
           if (!this.settle || !this.selectedLinksByNote.size) return;
           this.noteScroll = list.scrollTop;
           this.renderConfirmation(scan);
         });
-      });
+      })
+      .addButton(btn => btn.setButtonText(this.translateCleaner('cancel')).onClick(() => this.close()));
     const update = () => {
       const sets = [...this.selectedLinksByNote.values()].filter(set => set.size);
       const count = sets.reduce((sum, set) => sum + set.size, 0);
-      summary.setText(this.translateCleaner('cleanerVaultSelected', { count, total, files: sets.length, allFiles: notes.length }));
+      noteCount.setText(this.translateCleaner('cleanerNotesSelected', { count: sets.length, total: notes.length }));
+      linkCount.setText(this.translateCleaner('cleanerLinksSelected', { count, total }));
       proceed.setDisabled(!count);
     };
     refresh = () => {
@@ -121,8 +129,14 @@ export class CleanerVaultModal extends Modal {
       if (!matches.length) list.createEl('p', { text: this.translateCleaner('cleanerVaultNoMatches') });
       for (const { note, i } of matches.slice(page * NOTES_PER_PAGE, (page + 1) * NOTES_PER_PAGE)) {
         const selectedCount = this.selectedLinksByNote.get(i)?.size ?? 0;
-        const row = new Setting(list).setName(note.path)
-          .setDesc(this.translateCleaner('cleanerSelectedCount', { count: selectedCount, total: note.changes.length }));
+        const { name, folder } = cleanerNotePath(note.path);
+        const row = new Setting(list).setName(name);
+        row.settingEl.addClass('linker-cleaner-note-row');
+        row.settingEl.setAttribute('data-note-path', note.path);
+        row.descEl.createDiv({ text: folder, cls: 'linker-cleaner-note-folder' });
+        const countLabel = row.descEl.createDiv({ text: this.translateCleaner('cleanerLinksSelected', {
+          count: selectedCount, total: note.changes.length
+        }) });
         row.addButton(btn => btn.setButtonText(this.translateCleaner('cleanerVaultReviewNote')).onClick(() => {
           this.noteScroll = list.scrollTop;
           this.renderDetail(scan, i);
@@ -130,7 +144,7 @@ export class CleanerVaultModal extends Modal {
         addCleanerCheckbox(row, note.path, selectedCount === note.changes.length,
           selectedCount > 0 && selectedCount < note.changes.length, value => {
             setNote(i, value);
-            row.setDesc(this.translateCleaner('cleanerSelectedCount', { count: value ? note.changes.length : 0, total: note.changes.length }));
+            countLabel.setText(this.translateCleaner('cleanerLinksSelected', { count: value ? note.changes.length : 0, total: note.changes.length }));
             update();
           });
       }
@@ -146,7 +160,6 @@ export class CleanerVaultModal extends Modal {
   private renderDetail(scan: VaultScan, index: number): void {
     const note = scan.notes[index];
     const draft = new Set(this.selectedLinksByNote.get(index));
-    const { header, list, footer } = cleanerLayout(this, this.translateCleaner('cleanerVaultTitle'));
     const back = (keep: boolean) => {
       if (keep) {
         if (draft.size) this.selectedLinksByNote.set(index, new Set(draft));
@@ -154,12 +167,14 @@ export class CleanerVaultModal extends Modal {
       }
       this.renderReview(scan);
     };
-    new Setting(header).addButton(btn => btn.setButtonText(this.translateCleaner('cleanerVaultBack')).onClick(() => back(true)))
-      .settingEl.addClass('linker-cleaner-back');
-    header.createEl('h3', { text: note.path, cls: 'linker-cleaner-preview-url' });
-    const summary = header.createEl('p', { cls: 'setting-item-description' });
+    const { header, list, footer } = cleanerLayout(this, this.translateCleaner('cleanerVaultDetailTitle'), {
+      label: this.translateCleaner('cleanerVaultBack'), action: () => back(true)
+    });
+    renderCleanerNoteIdentity(header, note.path);
+    const toolbar = header.createDiv({ cls: 'linker-cleaner-toolbar' });
+    const summary = toolbar.createEl('p', { cls: 'linker-cleaner-summary' });
     let refresh = () => {};
-    new Setting(header).addButton(btn => btn.setButtonText(this.translateCleaner('cleanerSelectAll')).onClick(() => {
+    new Setting(toolbar).addButton(btn => btn.setButtonText(this.translateCleaner('cleanerSelectAll')).onClick(() => {
       note.changes.forEach((_, i) => draft.add(i)); refresh();
     })).addButton(btn => btn.setButtonText(this.translateCleaner('cleanerSelectNone')).onClick(() => {
       draft.clear(); refresh();
@@ -169,9 +184,9 @@ export class CleanerVaultModal extends Modal {
     const navigation = this.pagination(footer, () => { page--; list.scrollTop = 0; refresh(); },
       () => { page++; list.scrollTop = 0; refresh(); });
     new Setting(footer)
-      .addButton(btn => btn.setButtonText(this.translateCleaner('cleanerVaultCancelSelection')).onClick(() => back(false)))
-      .addButton(btn => btn.setButtonText(this.translateCleaner('cleanerVaultConfirmSelection')).setCta().onClick(() => back(true)));
-    const update = () => summary.setText(this.translateCleaner('cleanerSelectedCount', { count: draft.size, total: note.changes.length }));
+      .addButton(btn => btn.setButtonText(this.translateCleaner('cleanerVaultConfirmSelection')).setCta().onClick(() => back(true)))
+      .addButton(btn => btn.setButtonText(this.translateCleaner('cancel')).onClick(() => back(false)));
+    const update = () => summary.setText(this.translateCleaner('cleanerLinksSelected', { count: draft.size, total: note.changes.length }));
     refresh = () => {
       page = Math.max(0, Math.min(page, pages - 1));
       list.empty();
@@ -210,9 +225,8 @@ export class CleanerVaultModal extends Modal {
     const { list, footer } = cleanerLayout(this, this.translateCleaner('cleanerVaultConfirmTitle'));
     this.metric(list, 'cleanerVaultSelectedNotes', selected.size);
     this.metric(list, 'cleanerVaultSelectedLinks', count);
-    list.createEl('p', { text: this.translateCleaner('cleanerVaultUndoWarning'), cls: 'linker-cleaner-warning' });
+    list.createEl('p', { text: this.translateCleaner('cleanerVaultUndoWarning'), cls: 'linker-cleaner-warning linker-cleaner-confirm-warning' });
     new Setting(footer)
-      .addButton(btn => btn.setButtonText(this.translateCleaner('cancel')).onClick(() => this.close()))
       .addButton(btn => btn.setButtonText(this.translateCleaner('cleanerVaultBack')).onClick(() => this.renderReview(scan)))
       .addButton(btn => btn.setButtonText(this.translateCleaner('cleanerVaultCleanCount', { count })).setCta().onClick(() => {
         const resolve = this.settle;
@@ -223,7 +237,8 @@ export class CleanerVaultModal extends Modal {
           this.settle = undefined;
           resolve(selected);
         } catch { this.close(); }
-      }));
+      }))
+      .addButton(btn => btn.setButtonText(this.translateCleaner('cancel')).onClick(() => this.close()));
   }
 
   private metric(list: HTMLElement, key: TranslationKey, count: number): void {

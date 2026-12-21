@@ -58,6 +58,10 @@ describe('Link Cleaner current-note preview', () => {
           check(!available(),'Conversion lock missing');
           check(toggles().length===(scenario==='pagination'?50:3),'Unexpected number of eligible link rows');
           const first=modal().querySelector('.linker-cleaner-link-row');
+          check(first.firstElementChild===toggles()[0],'Link checkbox is not first');
+          const boxes=[...modal().querySelectorAll('.linker-cleaner-comparison')];
+          check(boxes.every(el=>Math.abs(el.getBoundingClientRect().width-boxes[0].getBoundingClientRect().width)<2),'URL comparison boxes differ in width');
+          check([...modal().querySelectorAll('.linker-cleaner-footer button')].filter(el=>el.offsetWidth>0).at(-1).textContent==='Cancel','Cancel must be last');
           check(first.querySelector('.linker-cleaner-before').textContent===tracked&&
             first.querySelector('.linker-cleaner-after .linker-cleaner-preview-url').textContent===clean,'Missing exact URL diff');
           check(first.querySelector('del')?.textContent==='&utm_source=fixture','Removed parameter not highlighted');

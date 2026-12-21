@@ -3,7 +3,7 @@ import type { LinkerSettings } from '../../settings/model';
 import { tr } from '../../locales/translate';
 import type { CleaningChange } from './batch-plan';
 import { renderCleaningRow } from './preview-row';
-import { cleanerLayout } from './preview-layout';
+import { cleanerLayout, renderCleanerNoteIdentity } from './preview-layout';
 
 const PAGE_SIZE = 50;
 
@@ -24,11 +24,12 @@ export class CleanerCurrentModal extends Modal {
   onOpen(): void {
     const t = (key: Parameters<typeof tr>[1], params = {}) => tr(this.settings, key, params);
     const { header, list, footer } = cleanerLayout(this, t('cleanerCurrentTitle'));
-    header.createEl('p', { text: this.path, cls: 'linker-cleaner-preview-url' });
+    renderCleanerNoteIdentity(header, this.path);
     header.createEl('p', { text: t('cleanerCurrentDescription') });
-    const summary = header.createEl('p', { cls: 'setting-item-description' });
+    const toolbar = header.createDiv({ cls: 'linker-cleaner-toolbar' });
+    const summary = toolbar.createEl('p', { cls: 'linker-cleaner-summary' });
     let renderPage = () => {};
-    new Setting(header)
+    new Setting(toolbar)
       .addButton(btn => btn.setButtonText(t('cleanerSelectAll')).onClick(() => {
         this.selected = new Set(this.changes.map((_, i) => i)); renderPage();
       }))
@@ -47,7 +48,6 @@ export class CleanerCurrentModal extends Modal {
       });
     }) : undefined;
     new Setting(footer)
-      .addButton(btn => btn.setButtonText(t('cancel')).onClick(() => this.close()))
       .addButton(btn => {
         apply = btn.setButtonText(t('apply')).setCta().onClick(() => {
           if (this.finished || !this.selected.size) return;
@@ -55,9 +55,10 @@ export class CleanerCurrentModal extends Modal {
           try { this.apply(new Set(this.selected)); }
           finally { this.close(); }
         });
-      });
+      })
+      .addButton(btn => btn.setButtonText(t('cancel')).onClick(() => this.close()));
     const updateSummary = () => {
-      summary.setText(t('cleanerSelectedCount', { count: this.selected.size, total: this.changes.length }));
+      summary.setText(t('cleanerLinksSelected', { count: this.selected.size, total: this.changes.length }));
       apply.setDisabled(!this.selected.size);
     };
     renderPage = () => {

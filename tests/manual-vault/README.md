@@ -75,8 +75,9 @@ For whole-vault cleaning, run **Preview and clean links in entire vault**
 in this synthetic vault only. Verify nothing is selected initially; search by
 path, review individual URLs, check that only removed fields are struck
 through, and select a subset across notes. Confirm selection or return to
-the list without modifying files; cancel selection to discard that note's
-draft. Verify a partially selected note is marked as mixed and search and
+the list via the back arrow without modifying files; Cancel discards that note's
+draft. Check that the basename and folder are separate, selection checkboxes
+are first, comparison blocks have equal widths, and Cancel is rightmost. Verify a partially selected note is marked as mixed and search and
 scroll position are preserved. The global confirmation must show selected
 note/link counts and the backup/Undo warning. Returning from confirmation
 or closing it must not write any files. Check that the header and footer

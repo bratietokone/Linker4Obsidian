@@ -3,6 +3,7 @@ import type { LinkerSettings } from '../../settings/model';
 import { tr } from '../../locales/translate';
 import type { CleaningChange } from './batch-plan';
 import { renderCleaningRow } from './preview-row';
+import { cleanerLayout } from './preview-layout';
 
 const PAGE_SIZE = 50;
 
@@ -21,34 +22,31 @@ export class CleanerCurrentModal extends Modal {
   }
 
   onOpen(): void {
-    const { contentEl: el } = this;
     const t = (key: Parameters<typeof tr>[1], params = {}) => tr(this.settings, key, params);
-    el.empty();
-    el.createEl('h2', { text: t('cleanerCurrentTitle') });
-    el.createEl('p', { text: this.path, cls: 'linker-cleaner-preview-url' });
-    el.createEl('p', { text: t('cleanerCurrentDescription') });
-    const summary = el.createEl('p', { cls: 'setting-item-description' });
+    const { header, list, footer } = cleanerLayout(this, t('cleanerCurrentTitle'));
+    header.createEl('p', { text: this.path, cls: 'linker-cleaner-preview-url' });
+    header.createEl('p', { text: t('cleanerCurrentDescription') });
+    const summary = header.createEl('p', { cls: 'setting-item-description' });
     let renderPage = () => {};
-    new Setting(el)
+    new Setting(header)
       .addButton(btn => btn.setButtonText(t('cleanerSelectAll')).onClick(() => {
         this.selected = new Set(this.changes.map((_, i) => i)); renderPage();
       }))
       .addButton(btn => btn.setButtonText(t('cleanerSelectNone')).onClick(() => {
         this.selected.clear(); renderPage();
       }));
-    const list = el.createDiv({ cls: 'linker-cleaner-batch-list' });
     let prev!: ButtonComponent, next!: ButtonComponent, apply!: ButtonComponent;
     const pages = Math.ceil(this.changes.length / PAGE_SIZE);
-    const nav = pages > 1 ? new Setting(el).addButton(btn => {
+    const nav = pages > 1 ? new Setting(footer).addButton(btn => {
       prev = btn.setButtonText(t('cleanerPrevious')).onClick(() => {
-        if (this.page > 0) { this.page--; renderPage(); }
+        if (this.page > 0) { this.page--; list.scrollTop = 0; renderPage(); }
       });
     }).addButton(btn => {
       next = btn.setButtonText(t('cleanerNext')).onClick(() => {
-        if (this.page + 1 < pages) { this.page++; renderPage(); }
+        if (this.page + 1 < pages) { this.page++; list.scrollTop = 0; renderPage(); }
       });
     }) : undefined;
-    new Setting(el)
+    new Setting(footer)
       .addButton(btn => btn.setButtonText(t('cancel')).onClick(() => this.close()))
       .addButton(btn => {
         apply = btn.setButtonText(t('apply')).setCta().onClick(() => {

@@ -29,7 +29,7 @@ describe('Link Cleaner current-note preview', () => {
           const el=[...modal().querySelectorAll('button')].find(el=>el.textContent?.trim()===label);
           check(el,'Missing '+label+' button');return el;
         };
-        const toggles=()=>[...modal().querySelectorAll('.linker-cleaner-batch-list .checkbox-container')];
+        const toggles=()=>[...modal().querySelectorAll('.linker-cleaner-batch-list input[type="checkbox"]')];
         const closed=()=>waitUntil({message:'Cleaner preview remained open',predicate:()=>!modal()});
         try {
           Object.assign(plugin.settings,{language:'en',automaticWiki:false,automaticYouTube:false,
@@ -57,7 +57,10 @@ describe('Link Cleaner current-note preview', () => {
           check(editor.getValue()===raw,'Preview changed note');
           check(!available(),'Conversion lock missing');
           check(toggles().length===(scenario==='pagination'?50:3),'Unexpected number of eligible link rows');
-          check(modal().textContent.includes('Before: '+tracked)&&modal().textContent.includes('After: '+clean),'Missing URL diff');
+          const first=modal().querySelector('.linker-cleaner-link-row');
+          check(first.querySelector('.linker-cleaner-before').textContent===tracked&&
+            first.querySelector('.linker-cleaner-after .linker-cleaner-preview-url').textContent===clean,'Missing exact URL diff');
+          check(first.querySelector('del')?.textContent==='&utm_source=fixture','Removed parameter not highlighted');
           if(scenario==='cancel'){
             button('Deselect all').click();check(button('Apply').disabled,'Apply enabled with no selected links');
             button('Select all').click();check(!button('Apply').disabled,'Apply stayed disabled after selection');

@@ -4,6 +4,7 @@ import { tr } from '../../locales/translate';
 import type { LinkerSettings } from '../../settings/model';
 import type { VaultScan, VaultSelection, VaultCleaningReport, CleaningIssue } from './vault-operation';
 import { renderCleaningRow } from './preview-row';
+import { addCleanerCheckbox, cleanerLayout } from './preview-layout';
 
 const NOTES_PER_PAGE = 20;
 const LINKS_PER_PAGE = 50;
@@ -20,8 +21,8 @@ export class CleanerVaultModal extends Modal {
   private scanOpeningFailed?: (error: unknown) => void;
   private selectedLinksByNote = new Map<number, Set<number>>();
   private notePage = 0;
-  private linkPage = 0;
-  private detail: number | null = null;
+  private noteScroll = 0;
+  private confirmedNoteCount = 0;
   private query = '';
 
   constructor(app: App, private settings: LinkerSettings, private totalFiles: number) { super(app); }
@@ -48,11 +49,10 @@ export class CleanerVaultModal extends Modal {
   onOpen(): void {
     if (this.isDismissed) return;
     try {
-      this.contentEl.empty();
-      this.contentEl.createEl('h2', { text: this.translateCleaner('cleanerVaultTitle') });
-      this.progressEl = this.contentEl.createEl('p');
+      const { list, footer } = cleanerLayout(this, this.translateCleaner('cleanerVaultTitle'));
+      this.progressEl = list.createEl('p');
       this.updateCleanerProgress('cleanerVaultScanning', 0, this.totalFiles);
-      new Setting(this.contentEl).addButton(btn => btn.setButtonText(this.translateCleaner('cancel')).onClick(() => this.close()));
+      new Setting(footer).addButton(btn => btn.setButtonText(this.translateCleaner('cancel')).onClick(() => this.close()));
       this.scanOpened?.(true);
     } catch (error) {
       this.scanOpeningFailed?.(error);
@@ -75,127 +75,167 @@ export class CleanerVaultModal extends Modal {
   }
 
   private renderReview(scan: VaultScan): void {
-    const { contentEl: el } = this;
+    const { header, list, footer } = cleanerLayout(this, this.translateCleaner('cleanerVaultTitle'));
     const { notes } = scan;
-    el.empty();
-    el.createEl('h2', { text: this.translateCleaner('cleanerVaultTitle') });
-    el.createEl('p', { text: this.translateCleaner('cleanerVaultDescription') });
-    el.createEl('p', { text: this.translateCleaner('cleanerVaultUndoWarning'), cls: 'linker-cleaner-warning' });
+    header.createEl('p', { text: this.translateCleaner('cleanerVaultDescription') });
     if (scan.issues.length)
-      el.createEl('p', { text: this.translateCleaner('cleanerVaultScanSkipped', { count: scan.issues.length }), cls: 'setting-item-description' });
-    const summary = el.createEl('p', { cls: 'setting-item-description' });
+      header.createEl('p', { text: this.translateCleaner('cleanerVaultScanSkipped', { count: scan.issues.length }), cls: 'setting-item-description' });
+    const summary = header.createEl('p', { cls: 'setting-item-description' });
     const total = notes.reduce((sum, note) => sum + note.changes.length, 0);
     const setNote = (index: number, enabled: boolean) => {
       if (enabled) this.selectedLinksByNote.set(index, new Set(notes[index].changes.map((_, i) => i)));
       else this.selectedLinksByNote.delete(index);
     };
-    let update = () => {}, refresh = () => {};
-    const detail = this.detail;
-    if (detail === null) {
-      new Setting(el)
-        .addButton(btn => btn.setButtonText(this.translateCleaner('cleanerVaultSelectAll')).onClick(() => {
-          notes.forEach((_, i) => setNote(i, true)); refresh();
-        }))
-        .addButton(btn => btn.setButtonText(this.translateCleaner('cleanerVaultDeselectAll')).onClick(() => {
-          this.selectedLinksByNote.clear(); refresh();
-        }));
-      new Setting(el).setName(this.translateCleaner('cleanerVaultSearch')).addText(input => input
-        .setValue(this.query).onChange(value => { this.query = value; this.notePage = 0; refresh(); }));
-    } else {
-      el.createEl('p', { text: notes[detail].path, cls: 'linker-cleaner-preview-url' });
-      new Setting(el)
-        .addButton(btn => btn.setButtonText(this.translateCleaner('cleanerVaultBack')).onClick(() => {
-          this.detail = null; this.renderReview(scan);
-        }))
-        .addButton(btn => btn.setButtonText(this.translateCleaner('cleanerVaultSelectNote')).onClick(() => { setNote(detail, true); refresh(); }))
-        .addButton(btn => btn.setButtonText(this.translateCleaner('cleanerVaultDeselectNote')).onClick(() => { setNote(detail, false); refresh(); }));
-    }
-    const list = el.createDiv({ cls: 'linker-cleaner-batch-list' });
-    let prev!: ButtonComponent, next!: ButtonComponent, apply!: ButtonComponent;
-    const nav = new Setting(el).addButton(btn => {
-      prev = btn.setButtonText(this.translateCleaner('cleanerPrevious')).onClick(() => {
-        if (detail === null) this.notePage--; else this.linkPage--;
-        refresh();
-      });
-    }).addButton(btn => {
-      next = btn.setButtonText(this.translateCleaner('cleanerNext')).onClick(() => {
-        if (detail === null) this.notePage++; else this.linkPage++;
-        refresh();
-      });
-    });
-    new Setting(el)
+    let refresh = () => {};
+    new Setting(header).addButton(btn => btn.setButtonText(this.translateCleaner('cleanerVaultSelectAll')).onClick(() => {
+      notes.forEach((_, i) => setNote(i, true)); refresh();
+    })).addButton(btn => btn.setButtonText(this.translateCleaner('cleanerVaultDeselectAll')).onClick(() => {
+      this.selectedLinksByNote.clear(); refresh();
+    }));
+    new Setting(header).setName(this.translateCleaner('cleanerVaultSearch')).addText(input => input
+      .setValue(this.query).onChange(value => { this.query = value; this.notePage = 0; list.scrollTop = 0; refresh(); }));
+    const navigation = this.pagination(footer, () => { this.notePage--; list.scrollTop = 0; refresh(); },
+      () => { this.notePage++; list.scrollTop = 0; refresh(); });
+    let proceed!: ButtonComponent;
+    new Setting(footer)
       .addButton(btn => btn.setButtonText(this.translateCleaner('cancel')).onClick(() => this.close()))
       .addButton(btn => {
-        apply = btn.setButtonText(this.translateCleaner('apply')).setCta().onClick(() => {
-          if (!this.settle || ![...this.selectedLinksByNote.values()].some(set => set.size)) return;
-          const selected = new Map([...this.selectedLinksByNote].filter(([, set]) => set.size)
-            .map(([index, set]) => [index, new Set(set)]));
-          const resolve = this.settle;
-          try {
-            this.startApplying(selected.size);
-            this.settle = undefined;
-            resolve(selected);
-          } catch {
-            // Leave settle installed so closing resolves the review as a
-            // cancellation and the conversion lock always gets released.
-            this.close();
-          }
+        proceed = btn.setButtonText(this.translateCleaner('cleanerVaultContinue')).setCta().onClick(() => {
+          if (!this.settle || !this.selectedLinksByNote.size) return;
+          this.noteScroll = list.scrollTop;
+          this.renderConfirmation(scan);
         });
       });
-    update = () => {
-      const sets = [...this.selectedLinksByNote.values()].filter(set => set.size > 0);
+    const update = () => {
+      const sets = [...this.selectedLinksByNote.values()].filter(set => set.size);
       const count = sets.reduce((sum, set) => sum + set.size, 0);
       summary.setText(this.translateCleaner('cleanerVaultSelected', { count, total, files: sets.length, allFiles: notes.length }));
-      apply.setDisabled(!count);
+      proceed.setDisabled(!count);
     };
     refresh = () => {
       list.empty();
-      let page: number, pages: number;
-      if (detail === null) {
-        const query = this.query.trim().toLowerCase();
-        const matches = notes.map((note, i) => ({ note, i })).filter(({ note }) => note.path.toLowerCase().includes(query));
-        pages = Math.max(1, Math.ceil(matches.length / NOTES_PER_PAGE));
-        page = this.notePage = Math.max(0, Math.min(this.notePage, pages - 1));
-        if (!matches.length) list.createEl('p', { text: this.translateCleaner('cleanerVaultNoMatches') });
-        for (const { note, i } of matches.slice(page * NOTES_PER_PAGE, (page + 1) * NOTES_PER_PAGE)) {
-          const selectedCount = this.selectedLinksByNote.get(i)?.size ?? 0;
-          const row = new Setting(list).setName(note.path)
-            .setDesc(this.translateCleaner('cleanerSelectedCount', { count: selectedCount, total: note.changes.length }));
-          row.addButton(btn => btn.setButtonText(this.translateCleaner('cleanerVaultReviewNote')).onClick(() => {
-            this.detail = i; this.linkPage = 0; this.renderReview(scan);
-          }));
-          row.addToggle(toggle => toggle.setValue(selectedCount === note.changes.length).onChange(value => {
-            setNote(i, value); refresh();
-          }));
-        }
-      } else {
-        const note = notes[detail];
-        pages = Math.max(1, Math.ceil(note.changes.length / LINKS_PER_PAGE));
-        page = this.linkPage = Math.max(0, Math.min(this.linkPage, pages - 1));
-        for (let i = page * LINKS_PER_PAGE; i < Math.min((page + 1) * LINKS_PER_PAGE, note.changes.length); i++) {
-          renderCleaningRow(list, this.settings, note.changes[i], note.lines[i], this.selectedLinksByNote.get(detail)?.has(i) ?? false,
-            value => {
-              const set = this.selectedLinksByNote.get(detail) ?? new Set<number>();
-              if (value) set.add(i); else set.delete(i);
-              if (set.size) this.selectedLinksByNote.set(detail, set); else this.selectedLinksByNote.delete(detail);
-              update();
-            });
-        }
+      const query = this.query.trim().toLowerCase();
+      const matches = notes.map((note, i) => ({ note, i })).filter(({ note }) => note.path.toLowerCase().includes(query));
+      const pages = Math.max(1, Math.ceil(matches.length / NOTES_PER_PAGE));
+      const page = this.notePage = Math.max(0, Math.min(this.notePage, pages - 1));
+      if (!matches.length) list.createEl('p', { text: this.translateCleaner('cleanerVaultNoMatches') });
+      for (const { note, i } of matches.slice(page * NOTES_PER_PAGE, (page + 1) * NOTES_PER_PAGE)) {
+        const selectedCount = this.selectedLinksByNote.get(i)?.size ?? 0;
+        const row = new Setting(list).setName(note.path)
+          .setDesc(this.translateCleaner('cleanerSelectedCount', { count: selectedCount, total: note.changes.length }));
+        row.addButton(btn => btn.setButtonText(this.translateCleaner('cleanerVaultReviewNote')).onClick(() => {
+          this.noteScroll = list.scrollTop;
+          this.renderDetail(scan, i);
+        }));
+        addCleanerCheckbox(row, note.path, selectedCount === note.changes.length,
+          selectedCount > 0 && selectedCount < note.changes.length, value => {
+            setNote(i, value);
+            row.setDesc(this.translateCleaner('cleanerSelectedCount', { count: value ? note.changes.length : 0, total: note.changes.length }));
+            update();
+          });
       }
-      nav.setName(this.translateCleaner('cleanerPage', { page: page + 1, total: pages }));
-      prev.setDisabled(page === 0); next.setDisabled(page + 1 >= pages);
+      navigation(page, pages);
+      update();
+    };
+    refresh();
+    list.scrollTop = this.noteScroll;
+  }
+
+  /** Edits to the selection are a local draft, never file writes. Back and
+   * Confirm keep the draft; Cancel selection discards just this note's draft. */
+  private renderDetail(scan: VaultScan, index: number): void {
+    const note = scan.notes[index];
+    const draft = new Set(this.selectedLinksByNote.get(index));
+    const { header, list, footer } = cleanerLayout(this, this.translateCleaner('cleanerVaultTitle'));
+    const back = (keep: boolean) => {
+      if (keep) {
+        if (draft.size) this.selectedLinksByNote.set(index, new Set(draft));
+        else this.selectedLinksByNote.delete(index);
+      }
+      this.renderReview(scan);
+    };
+    new Setting(header).addButton(btn => btn.setButtonText(this.translateCleaner('cleanerVaultBack')).onClick(() => back(true)))
+      .settingEl.addClass('linker-cleaner-back');
+    header.createEl('h3', { text: note.path, cls: 'linker-cleaner-preview-url' });
+    const summary = header.createEl('p', { cls: 'setting-item-description' });
+    let refresh = () => {};
+    new Setting(header).addButton(btn => btn.setButtonText(this.translateCleaner('cleanerSelectAll')).onClick(() => {
+      note.changes.forEach((_, i) => draft.add(i)); refresh();
+    })).addButton(btn => btn.setButtonText(this.translateCleaner('cleanerSelectNone')).onClick(() => {
+      draft.clear(); refresh();
+    }));
+    let page = 0;
+    const pages = Math.max(1, Math.ceil(note.changes.length / LINKS_PER_PAGE));
+    const navigation = this.pagination(footer, () => { page--; list.scrollTop = 0; refresh(); },
+      () => { page++; list.scrollTop = 0; refresh(); });
+    new Setting(footer)
+      .addButton(btn => btn.setButtonText(this.translateCleaner('cleanerVaultCancelSelection')).onClick(() => back(false)))
+      .addButton(btn => btn.setButtonText(this.translateCleaner('cleanerVaultConfirmSelection')).setCta().onClick(() => back(true)));
+    const update = () => summary.setText(this.translateCleaner('cleanerSelectedCount', { count: draft.size, total: note.changes.length }));
+    refresh = () => {
+      page = Math.max(0, Math.min(page, pages - 1));
+      list.empty();
+      for (let i = page * LINKS_PER_PAGE; i < Math.min((page + 1) * LINKS_PER_PAGE, note.changes.length); i++) {
+        renderCleaningRow(list, this.settings, note.changes[i], note.lines[i], draft.has(i), value => {
+          if (value) draft.add(i); else draft.delete(i);
+          update();
+        });
+      }
+      navigation(page, pages);
       update();
     };
     refresh();
   }
 
+  private pagination(footer: HTMLElement, previous: () => void, next: () => void): (page: number, pages: number) => void {
+    let prev!: ButtonComponent, following!: ButtonComponent;
+    const nav = new Setting(footer).addButton(btn => {
+      prev = btn.setButtonText(this.translateCleaner('cleanerPrevious')).onClick(previous);
+    }).addButton(btn => {
+      following = btn.setButtonText(this.translateCleaner('cleanerNext')).onClick(next);
+    });
+    return (page, pages) => {
+      nav.settingEl.hidden = pages <= 1;
+      nav.setName(this.translateCleaner('cleanerPage', { page: page + 1, total: pages }));
+      prev.setDisabled(page === 0);
+      following.setDisabled(page + 1 >= pages);
+    };
+  }
+
+  private renderConfirmation(scan: VaultScan): void {
+    const selected = new Map([...this.selectedLinksByNote].filter(([, set]) => set.size)
+      .map(([index, set]) => [index, new Set(set)]));
+    if (!selected.size) { this.renderReview(scan); return; }
+    const count = [...selected.values()].reduce((sum, set) => sum + set.size, 0);
+    const { list, footer } = cleanerLayout(this, this.translateCleaner('cleanerVaultConfirmTitle'));
+    this.metric(list, 'cleanerVaultSelectedNotes', selected.size);
+    this.metric(list, 'cleanerVaultSelectedLinks', count);
+    list.createEl('p', { text: this.translateCleaner('cleanerVaultUndoWarning'), cls: 'linker-cleaner-warning' });
+    new Setting(footer)
+      .addButton(btn => btn.setButtonText(this.translateCleaner('cleanerVaultBack')).onClick(() => this.renderReview(scan)))
+      .addButton(btn => btn.setButtonText(this.translateCleaner('cleanerVaultCleanCount', { count })).setCta().onClick(() => {
+        const resolve = this.settle;
+        if (!resolve) return;
+        try {
+          this.startApplying(selected.size);
+          this.confirmedNoteCount = selected.size;
+          this.settle = undefined;
+          resolve(selected);
+        } catch { this.close(); }
+      }));
+  }
+
+  private metric(list: HTMLElement, key: TranslationKey, count: number): void {
+    const item = list.createDiv({ cls: 'linker-cleaner-metric' });
+    item.createSpan({ text: this.translateCleaner(key) });
+    item.createEl('strong', { text: String(count) });
+  }
+
   private startApplying(total: number): void {
-    const el = this.contentEl;
-    el.empty();
-    el.createEl('h2', { text: this.translateCleaner('cleanerVaultTitle') });
-    this.progressEl = el.createEl('p');
+    const { list, footer } = cleanerLayout(this, this.translateCleaner('cleanerVaultTitle'));
+    this.progressEl = list.createEl('p');
     this.updateCleanerProgress('cleanerVaultApplying', 0, total);
-    new Setting(el).addButton(btn => btn.setButtonText(this.translateCleaner('cleanerVaultStop')).onClick(() => {
+    new Setting(footer).addButton(btn => btn.setButtonText(this.translateCleaner('cleanerVaultStop')).onClick(() => {
       this.stopRequested = true; btn.setDisabled(true);
       this.progressEl?.setText(this.translateCleaner('cleanerVaultStopping'));
     }));
@@ -203,12 +243,12 @@ export class CleanerVaultModal extends Modal {
 
   report(scan: VaultScan, report: VaultCleaningReport): Promise<void> {
     if (this.isDismissed) return Promise.resolve();
-    const el = this.contentEl;
-    el.empty();
-    el.createEl('h2', { text: this.translateCleaner('cleanerVaultReport') });
-    el.createEl('p', { text: this.translateCleaner('cleanerVaultApplied', { links: report.links, files: report.files,
-      skipped: report.issues.length, remaining: report.remaining }) });
-    const list = el.createDiv({ cls: 'linker-cleaner-batch-list' });
+    const { list, footer } = cleanerLayout(this, this.translateCleaner('cleanerVaultReport'));
+    this.metric(list, 'cleanerVaultCleanedLinks', report.links);
+    this.metric(list, 'cleanerVaultCleanedNotes', report.files);
+    this.metric(list, 'cleanerVaultFailedNotes', report.issues.length);
+    this.metric(list, 'cleanerVaultRemainingNotes', report.remaining);
+    this.metric(list, 'cleanerVaultUnselectedNotes', Math.max(0, scan.notes.length - this.confirmedNoteCount));
     const append = (title: TranslationKey, issues: CleaningIssue[]) => {
       if (!issues.length) return;
       list.createEl('h3', { text: this.translateCleaner(title, { count: issues.length }) });
@@ -221,7 +261,7 @@ export class CleanerVaultModal extends Modal {
     append('cleanerVaultApplySkipped', report.issues);
     return new Promise(resolve => {
       this.finishReport = resolve;
-      new Setting(el).addButton(btn => btn.setButtonText(this.translateCleaner('cleanerVaultClose')).setCta().onClick(() => this.close()));
+      new Setting(footer).addButton(btn => btn.setButtonText(this.translateCleaner('cleanerVaultClose')).setCta().onClick(() => this.close()));
     });
   }
 

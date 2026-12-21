@@ -5,10 +5,12 @@ const {buildSync}=require('esbuild');
 let opened, deferredOpen=false;
 const notices=[];
 class Element {
-  constructor(text=''){this.text=text;this.children=[];this.settings=[]}
+  constructor(text='',cls=''){this.text=text;this.cls=cls;this.children=[];this.settings=[];this.scrollTop=0}
   empty(){this.children=[];this.settings=[]}
-  createEl(_tag,opts={}){const el=new Element(opts.text);this.children.push(el);return el}
+  createEl(_tag,opts={}){const el=new Element(opts.text,opts.cls);this.children.push(el);return el}
   createDiv(opts){return this.createEl('div',opts)}
+  createSpan(opts){return this.createEl('span',opts)}
+  addClass(cls){this.cls+=' '+cls}
   setText(text){this.text=text}
 }
 class Control {
@@ -21,7 +23,9 @@ class Control {
   click(){if(!this.disabled)this.callback()}
 }
 class Setting {
-  constructor(el){el.settings.push(this);this.descEl=new Element();this.controls=[]}
+  constructor(el){el.settings.push(this);this.settingEl=new Element();this.descEl=new Element();this.controls=[];
+    this.controlEl={createEl:()=>{const control=new Control();this.controls.push(control);
+      control.addEventListener=(_event,fn)=>{control.change=value=>{control.checked=value;control.indeterminate=false;fn()}};return control}}}
   setName(name){this.name=name;return this}
   setDesc(desc){this.desc=desc;return this}
   addButton(fn){const control=new Control();this.controls.push(control);fn(control);return this}
@@ -29,7 +33,7 @@ class Setting {
   addText(fn){return this.addButton(fn)}
 }
 class Modal {
-  constructor(){this.contentEl=new Element()}
+  constructor(){this.contentEl=new Element();this.modalEl=new Element()}
   open(){
     opened=this;
     // The host may save selection state when opening a modal. Subclasses
@@ -77,9 +81,10 @@ function fixture(){
   const controller=new VaultCleanerController(app,()=>settings,conversion);
   controller.register({addCommand:c=>{commands[c.id]=c}});
   const invoke=(checking=false)=>commands['clean-entire-vault'].checkCallback(checking);
-  const control=label=>opened?.contentEl.settings.flatMap(row=>row.controls).find(c=>c.text===label);
-  const rows=()=>opened?.contentEl.children.find(el=>el.settings.length)?.settings??[];
-  const review=()=>waitFor(()=>!!control('Apply'),'Review missing');
+  const allSettings=el=>[...el.settings,...el.children.flatMap(allSettings)];
+  const control=label=>opened&&allSettings(opened.contentEl).flatMap(row=>row.controls).find(c=>c.text===label);
+  const rows=()=>opened?.contentEl.children.find(el=>el.cls==='linker-cleaner-batch-list')?.settings??[];
+  const review=()=>waitFor(()=>!!control('Continue to confirmation'),'Review missing');
   const report=()=>waitFor(()=>!!control('Close'),'Report missing');
   const released=()=>waitFor(()=>!busy,'Lock not released');
   return {settings,files,contents,editor,writes,controller,invoke,control,rows,review,report,released,
@@ -88,14 +93,30 @@ function fixture(){
 (async()=>{
   {
     const f=fixture();assert.equal(f.invoke(true),true);assert.equal(opened,undefined);assert.equal(f.invoke(),true);
-    await f.review();assert.equal(f.control('Apply').disabled,true);assert.equal(f.invoke(true),false);
+    await f.review();assert.equal(f.control('Continue to confirmation').disabled,true);assert.equal(f.invoke(true),false);
     assert.deepEqual(f.rows().map(row=>row.name),['a.md','b.md']);assert.deepEqual(f.writes,[]);
     const a=f.rows()[0];a.controls[0].click(); // Review links
     assert.deepEqual(f.rows().map(row=>row.name),['Line 1','Line 2']);f.rows()[1].controls[0].change(true);
-    f.control('Back to notes').click();f.rows()[1].controls[1].change(true);f.control('Apply').click();
+    assert.equal(f.control('Continue to confirmation'),undefined,'Detail can apply vault changes');
+    assert.equal(f.transactions,0);assert.deepEqual(f.writes,[]);
+    f.control('Cancel selection').click();assert.equal(f.rows()[0].controls[1].indeterminate,false);
+    f.rows()[0].controls[0].click();f.rows()[1].controls[0].change(true);
+    f.control('Confirm selection').click();assert.equal(f.rows()[0].controls[1].indeterminate,true);
+    f.rows()[1].controls[1].change(true);f.control('Continue to confirmation').click();
+    assert.equal(f.transactions,0);assert.deepEqual(f.writes,[]);
+    f.control('Back to notes').click();assert.equal(f.rows()[0].controls[1].indeterminate,true);
+    assert.equal(f.rows()[1].controls[1].checked,true);f.control('Continue to confirmation').click();
+    f.control('Clean 3 links').click();
     await f.report();assert.equal(f.editor.text,A+'\n'+BC);assert.equal(f.transactions,1);
     assert.equal(f.contents.get(f.files[1]),AC+'\n'+BC);assert.deepEqual(f.writes,['b.md']);
     assert.equal(f.contents.get(f.files[0]),raw);f.control('Close').click();await f.released();
+  }
+  {
+    const f=fixture();f.invoke();await f.review();
+    f.rows()[0].controls[0].click();f.rows()[0].controls[0].change(true);f.control('Back to notes').click();
+    assert.equal(f.rows()[0].controls[1].indeterminate,true);
+    f.control('Continue to confirmation').click();opened.close();await f.released();
+    assert.equal(f.editor.text,raw);assert.equal(f.transactions,0);assert.deepEqual(f.writes,[]);
   }
   {
     const f=fixture();deferredOpen=true;f.invoke();assert.equal(f.reads,0,'Scan started before onOpen');

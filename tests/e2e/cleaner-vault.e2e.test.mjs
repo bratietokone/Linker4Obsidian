@@ -22,7 +22,7 @@ describe('Link Cleaner whole-vault preview (managed fixture writes only)',()=>{
       let leaf, unblock, entered=false;
       const assert=(ok,message)=>{if(!ok)throw Error(message)};
       const modal=()=>[...document.querySelectorAll('.modal')].find(el=>
-        ['Clean links in entire vault','Link cleaning results'].includes(el.querySelector('h2')?.textContent?.trim()));
+        ['Clean links in entire vault','Confirm vault cleaning','Link cleaning results'].includes(el.querySelector('h2')?.textContent?.trim()));
       const button=(label,scope=modal())=>{
         const el=[...scope.querySelectorAll('button')].find(el=>el.textContent?.trim()===label);
         assert(el,'Missing button: '+label);return el;
@@ -32,7 +32,7 @@ describe('Link Cleaner whole-vault preview (managed fixture writes only)',()=>{
           el.querySelector('.setting-item-name')?.textContent?.trim()===path);
         assert(el,'Missing managed note row: '+path);return el;
       };
-      const toggle=el=>{const t=el.querySelector('.checkbox-container');assert(t,'Missing toggle');return t};
+      const toggle=el=>{const t=el.querySelector('input[type="checkbox"]');assert(t,'Missing toggle');return t};
       const search=value=>{
         const el=modal().querySelector('input[type="text"]');
         assert(el,'Missing search input');
@@ -77,25 +77,34 @@ describe('Link Cleaner whole-vault preview (managed fixture writes only)',()=>{
             'Vault command ended before preview; modal titles: '+[...document.querySelectorAll('.modal h2')].map(e=>e.textContent).join(' | ')+
             '; Linker notices: '+[...document.querySelectorAll('.notice')].map(e=>e.textContent).filter(t=>t?.startsWith('Linker:')).join(' | '));
         };
+        const confirm=async count=>{
+          button('Continue to confirmation').click();
+          assert(modal()?.querySelector('h2')?.textContent==='Confirm vault cleaning','Missing separate confirmation');
+          assert(writes.length===0,'Confirmation changed files');
+          button('Clean '+count+' links').click();
+        };
+        const metric=label=>[...modal().querySelectorAll('.linker-cleaner-metric')].find(el=>el.querySelector('span')?.textContent===label)?.querySelector('strong')?.textContent;
         await open();
-        assert(button('Apply').disabled,'Vault preview selected notes by default');
+        assert(button('Continue to confirmation').disabled,'Vault preview selected notes by default');
         assert(!available(),'Conversion lock missing');
         search(prefix);
         assert(row(first.path)&&row(second.path)&&row(untouched.path),'Missing managed fixture rows');
         assert(editor.getValue()===raw&&await app.vault.read(second)===raw,'Preview changed note');
         if(scenario==='cancel'){
-          toggle(row(first.path)).click();button('Cancel').click();await closed();
+          toggle(row(first.path)).click();button('Continue to confirmation').click();
+          assert(modal()?.querySelector('h2')?.textContent==='Confirm vault cleaning','Missing confirmation');
+          modal().querySelector('.modal-close-button').click();await closed();
           assert(editor.getValue()===raw&&await app.vault.read(second)===raw,'Cancelled preview modified note');
           await open();button('Cancel').click();await closed();
         }else if(scenario==='stale-rules'){
           toggle(row(second.path)).click();
           plugin.settings.cleaner.excludedDomains=['example.com'];
           await plugin.saveSettings();
-          button('Apply').click();await closed();
+          await confirm(2);await closed();
           assert(await app.vault.read(second)===raw,'Rule change allowed stale write');
         }else if(scenario==='stop'){
           toggle(row(second.path)).click();
-          button('Apply').click();
+          await confirm(2);
           await waitUntil({message:'Disk callback did not start',predicate:()=>entered});
           button('Stop after current note').click();
           unblock();unblock=undefined;
@@ -105,9 +114,9 @@ describe('Link Cleaner whole-vault preview (managed fixture writes only)',()=>{
         }else if(scenario==='stale-note'){
           toggle(row(first.path)).click();toggle(row(second.path)).click();toggle(row(untouched.path)).click();
           await app.vault.modify(second,raw+'\nChanged after preview');
-          button('Apply').click();await report();
+          await confirm(6);await report();
           assert(modal().textContent.includes(second.path),'Stale path not reported');
-          assert(modal().textContent.includes('Skipped/failed: 1'),'Incorrect skipped count');
+          assert(metric('Skipped/failed notes')==='1','Incorrect skipped count');
           assert(editor.getValue()===expected,'Open editor not updated');
           assert(await app.vault.read(second)===raw+'\nChanged after preview','Stale note overwritten');
           assert(await app.vault.read(untouched)===expected,'Stable closed note not updated');
@@ -117,11 +126,24 @@ describe('Link Cleaner whole-vault preview (managed fixture writes only)',()=>{
           button('Review links',row(first.path)).click();
           const items=[...modal().querySelectorAll('.linker-cleaner-batch-list .setting-item')];
           assert(items.length===2,'Incorrect eligible link count');
-          assert(items[1].textContent.includes('Before:')&&items[1].textContent.includes('After:'),'Missing exact diff');
-          toggle(items[1]).click();button('Back to notes').click();
+          assert(items[1].querySelector('.linker-cleaner-before').textContent==='https://example.org/b?fbclid=x&x=2'&&
+            items[1].querySelector('.linker-cleaner-after .linker-cleaner-preview-url').textContent==='https://example.org/b?x=2'&&
+            items[1].querySelector('del')?.textContent==='fbclid=x&','Missing exact diff');
+          assert(![...modal().querySelectorAll('button')].some(b=>b.textContent==='Continue to confirmation'||b.textContent==='Apply'),'Detail exposes global apply');
+          toggle(items[1]).click();button('Cancel selection').click();
+          assert(!toggle(row(first.path)).checked&&!toggle(row(first.path)).indeterminate,'Cancel selection kept draft');
+          button('Review links',row(first.path)).click();toggle([...modal().querySelectorAll('.linker-cleaner-batch-list .setting-item')][1]).click();
+          button('Confirm selection').click();
+          assert(toggle(row(first.path)).indeterminate,'Partial note not indicated');
+          assert(modal().querySelector('input[type="text"]').value===prefix,'Search lost on returning to notes');
+          assert(editor.getValue()===raw&&writes.length===0,'Selection modified a note');
           toggle(row(second.path)).click();
-          button('Apply').click();await report();
-          assert(modal().textContent.includes('Cleaned 3 links in 2 notes'),'Incorrect apply count');
+          button('Continue to confirmation').click();
+          assert(editor.getValue()===raw&&writes.length===0,'Early write at confirmation');
+          button('Back to notes').click();
+          assert(toggle(row(first.path)).indeterminate&&toggle(row(second.path)).checked,'Selection lost after returning from confirmation');
+          await confirm(3);await report();
+          assert(metric('Cleaned links')==='3'&&metric('Cleaned notes')==='2','Incorrect apply count');
           assert(editor.getValue()===raw.replace(b,bc),'Wrong selected editor links modified');
           assert(await app.vault.read(second)===expected,'Closed note not updated');
           button('Close').click();await closed();
@@ -137,7 +159,7 @@ describe('Link Cleaner whole-vault preview (managed fixture writes only)',()=>{
       }finally{
         unblock?.();
         if(modal()){
-          const close=[...modal().querySelectorAll('button')].find(el=>['Cancel','Close'].includes(el.textContent?.trim()));
+          const close=modal().querySelector('.modal-close-button')||[...modal().querySelectorAll('button')].find(el=>['Cancel','Close'].includes(el.textContent?.trim()));
           if(close)close.click();
         }
         app.vault.process=originalProcess;service.request=originalRequest;

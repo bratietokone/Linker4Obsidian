@@ -73,8 +73,15 @@ be triggered by applying the preview.
 
 For whole-vault cleaning, run **Preview and clean links in entire vault**
 in this synthetic vault only. Verify nothing is selected initially; search by
-path, review individual URLs, select a subset across notes, and cancel.
-Reopen, apply selected changes to a closed note and an open source note;
+path, review individual URLs, check that only removed fields are struck
+through, and select a subset across notes. Confirm selection or return to
+the list without modifying files; cancel selection to discard that note's
+draft. Verify a partially selected note is marked as mixed and search and
+scroll position are preserved. The global confirmation must show selected
+note/link counts and the backup/Undo warning. Returning from confirmation
+or closing it must not write any files. Check that the header and footer
+stay visible while only the list scrolls, including in a smaller window.
+Reopen, confirm and apply selected changes to a closed note and an open source note;
 verify skipped/protected links, the per-note result, and unchanged unselected
 notes. Undo in the open editor restores that note only (there is no global
 Undo for closed notes). Run again and change a selected note after preview;

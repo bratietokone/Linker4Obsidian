@@ -212,6 +212,7 @@ export class CleanerVaultModal extends Modal {
     this.metric(list, 'cleanerVaultSelectedLinks', count);
     list.createEl('p', { text: this.translateCleaner('cleanerVaultUndoWarning'), cls: 'linker-cleaner-warning' });
     new Setting(footer)
+      .addButton(btn => btn.setButtonText(this.translateCleaner('cancel')).onClick(() => this.close()))
       .addButton(btn => btn.setButtonText(this.translateCleaner('cleanerVaultBack')).onClick(() => this.renderReview(scan)))
       .addButton(btn => btn.setButtonText(this.translateCleaner('cleanerVaultCleanCount', { count })).setCta().onClick(() => {
         const resolve = this.settle;

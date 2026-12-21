@@ -19,7 +19,7 @@ describe('Link Cleaner whole-vault preview (managed fixture writes only)',()=>{
       const expected=raw.replace(a,ac).replace(b,bc);
       const prefix='e2e-linker-vault-cleaner-'+scenario+'-';
       const files=[];
-      let leaf, unblock, entered=false;
+      let leaf, unblock, ownedModal, entered=false;
       const assert=(ok,message)=>{if(!ok)throw Error(message)};
       const modal=()=>[...document.querySelectorAll('.modal')].find(el=>
         ['Clean links in entire vault','Confirm vault cleaning','Link cleaning results'].includes(el.querySelector('h2')?.textContent?.trim()));
@@ -71,7 +71,18 @@ describe('Link Cleaner whole-vault preview (managed fixture writes only)',()=>{
         await plugin.saveSettings();
         const open=async()=>{
           assert(available(),'Command unavailable');
-          assert(app.commands.executeCommandById('linker:clean-entire-vault'),'Command not dispatched');
+          // Capture only the modal opened by this synchronous command dispatch.
+          // In failure cleanup call its public close(), not an assumed host DOM button.
+          const originalOpen=obsidianModule.Modal.prototype.open;
+          ownedModal=undefined;
+          obsidianModule.Modal.prototype.open=function(...args){
+            ownedModal??=this;
+            return originalOpen.apply(this,args);
+          };
+          try{
+            assert(app.commands.executeCommandById('linker:clean-entire-vault'),'Command not dispatched');
+          }finally{obsidianModule.Modal.prototype.open=originalOpen}
+          assert(ownedModal,'Vault modal not captured');
           await waitUntil({message:'Vault preview missing',predicate:()=>!!modal()?.querySelector('input[type="text"]')||available()});
           assert(modal()?.querySelector('input[type="text"]'),
             'Vault command ended before preview; modal titles: '+[...document.querySelectorAll('.modal h2')].map(e=>e.textContent).join(' | ')+
@@ -93,7 +104,8 @@ describe('Link Cleaner whole-vault preview (managed fixture writes only)',()=>{
         if(scenario==='cancel'){
           toggle(row(first.path)).click();button('Continue to confirmation').click();
           assert(modal()?.querySelector('h2')?.textContent==='Confirm vault cleaning','Missing confirmation');
-          modal().querySelector('.modal-close-button').click();await closed();
+          button('Cancel').click();await closed();
+          await waitUntil({message:'Confirmation cancellation did not release lock',predicate:()=>available()});
           assert(editor.getValue()===raw&&await app.vault.read(second)===raw,'Cancelled preview modified note');
           await open();button('Cancel').click();await closed();
         }else if(scenario==='stale-rules'){
@@ -157,15 +169,19 @@ describe('Link Cleaner whole-vault preview (managed fixture writes only)',()=>{
         assert(calls.length===0,'Cleaner initiated network requests');
         return true;
       }finally{
-        unblock?.();
-        if(modal()){
-          const close=modal().querySelector('.modal-close-button')||[...modal().querySelectorAll('button')].find(el=>['Cancel','Close'].includes(el.textContent?.trim()));
-          if(close)close.click();
+        try{
+          // Closing first also cancels an outstanding apply before unblocking
+          // its disk callback. Wait for the shared conversion lock to release
+          // so an assertion failure cannot poison later suites.
+          try{if(ownedModal&&!ownedModal.isDismissed)ownedModal.close()}
+          finally{unblock?.()}
+          if(ownedModal)await waitUntil({message:'Vault cleanup did not release lock',predicate:()=>available()});
+        }finally{
+          app.vault.process=originalProcess;service.request=originalRequest;
+          Object.assign(plugin.settings,previous);await plugin.saveSettings();
+          if(leaf)leaf.detach();
+          for(const file of files)if(app.vault.getAbstractFileByPath(file.path)===file)await app.vault.delete(file);
         }
-        app.vault.process=originalProcess;service.request=originalRequest;
-        Object.assign(plugin.settings,previous);await plugin.saveSettings();
-        if(leaf)leaf.detach();
-        for(const file of files)if(app.vault.getAbstractFileByPath(file.path)===file)await app.vault.delete(file);
       }
     }});
     expect(passed).toBe(true);

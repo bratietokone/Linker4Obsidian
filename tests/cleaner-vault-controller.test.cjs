@@ -115,7 +115,7 @@ function fixture(){
     const f=fixture();f.invoke();await f.review();
     f.rows()[0].controls[0].click();f.rows()[0].controls[0].change(true);f.control('Back to notes').click();
     assert.equal(f.rows()[0].controls[1].indeterminate,true);
-    f.control('Continue to confirmation').click();opened.close();await f.released();
+    f.control('Continue to confirmation').click();f.control('Cancel').click();await f.released();
     assert.equal(f.editor.text,raw);assert.equal(f.transactions,0);assert.deepEqual(f.writes,[]);
   }
   {

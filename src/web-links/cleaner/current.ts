@@ -4,13 +4,9 @@ import type { LinkerSettings } from '../../settings/model';
 import type { TranslationKey } from '../../locales';
 import { tr } from '../../locales/translate';
 import type { ConversionController } from '../../conversion/controller';
-import type { CleanerSettings } from './settings';
+import { cleaningRuleKey } from './settings';
 import { planCleaningBatch, selectCleaningBatch } from './batch-plan';
 import { CleanerCurrentModal } from './current-modal';
-
-function ruleKey(settings: CleanerSettings): string {
-  return JSON.stringify([settings.enabled, settings.disabledBuiltinIds, settings.excludedDomains, settings.customRules]);
-}
 
 /** Explicit source-note operation. No vault reads, requests or implicit
  * writes. Share the conversion lock and editor writer with other previews. */
@@ -37,7 +33,7 @@ export class CurrentCleanerController {
     try {
       const path = file.path, before = editor.getValue();
       const settings = this.settings().cleaner;
-      const key = ruleKey(settings);
+      const key = cleaningRuleKey(settings);
       const changes = planCleaningBatch(before, settings);
       if (!changes.length) { release(); this.notify('noChanges'); return; }
       const lines = changes.map(change => editor.offsetToPos(change.target.from).line + 1);
@@ -48,7 +44,7 @@ export class CurrentCleanerController {
           if (!live.enabled) { this.notify('cleanerDisabled'); return; }
           if (file.path !== path || this.app.vault.getAbstractFileByPath(path) !== file ||
               uniqueSourceView(this.app, file, editor) !== view ||
-              editor.getValue() !== before || ruleKey(live) !== key) {
+              editor.getValue() !== before || cleaningRuleKey(live) !== key) {
             this.notify('cleanerCurrentStale'); return;
           }
           const chosen = selectCleaningBatch(before, live, changes, selected);

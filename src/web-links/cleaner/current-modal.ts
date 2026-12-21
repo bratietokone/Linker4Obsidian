@@ -2,6 +2,7 @@ import { Modal, Setting, type App, type ButtonComponent } from 'obsidian';
 import type { LinkerSettings } from '../../settings/model';
 import { tr } from '../../locales/translate';
 import type { CleaningChange } from './batch-plan';
+import { renderCleaningRow } from './preview-row';
 
 const PAGE_SIZE = 50;
 
@@ -65,15 +66,10 @@ export class CleanerCurrentModal extends Modal {
       list.empty();
       const start = this.page * PAGE_SIZE;
       for (let i = start; i < Math.min(start + PAGE_SIZE, this.changes.length); i++) {
-        const { target, edit, removed } = this.changes[i];
-        const setting = new Setting(list).setName(t('cleanerLine', { line: this.lines[i] }));
-        setting.descEl.createDiv({ text: t('cleanerBefore', { url: target.url }), cls: 'linker-cleaner-preview-url' });
-        setting.descEl.createDiv({ text: t('cleanerAfter', { url: edit.insert }), cls: 'linker-cleaner-preview-url' });
-        setting.descEl.createDiv({ text: t('cleanerPreviewRemoved') + ': ' + removed.join(', ') });
-        setting.addToggle(toggle => toggle.setValue(this.selected.has(i)).onChange(value => {
+        renderCleaningRow(list, this.settings, this.changes[i], this.lines[i], this.selected.has(i), value => {
           if (value) this.selected.add(i); else this.selected.delete(i);
           updateSummary();
-        }));
+        });
       }
       if (nav) {
         nav.setName(t('cleanerPage', { page: this.page + 1, total: pages }));

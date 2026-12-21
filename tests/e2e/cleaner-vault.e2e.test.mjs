@@ -1,0 +1,148 @@
+import { describe, expect, it } from 'vitest';
+import { evalInObsidian, getTestVault } from './test-vault.mjs';
+
+describe('Link Cleaner whole-vault preview (managed fixture writes only)',()=>{
+  const vault=getTestVault();
+  it.each(['apply-selection','cancel','stale-note','stale-rules','stop'])('%s',async scenario=>{
+    const passed=await evalInObsidian({vaultPath:vault.path,input:{scenario},callback:async({app,fixturePrefix,obsidianModule,lib:{waitUntil},scenario})=>{
+      const plugin=app.plugins.plugins.linker, previous={...plugin.settings};
+      const service=plugin.webTitleService, originalRequest=service.request;
+      const originalProcess=app.vault.process;
+      const calls=[],writes=[];
+      service.request=async url=>{calls.push(url);throw Error('Unexpected request')};
+      const a='https://example.com/a?id=42&utm_source=fixture#part';
+      const ac='https://example.com/a?id=42#part';
+      const b='[Keep label](<https://example.org/b?fbclid=x&x=2> "Title")';
+      const bc='[Keep label](<https://example.org/b?x=2> "Title")';
+      const signed=a.replace('#part','&token=demo#part');
+      const raw=[a,b,signed,'`'+a+'`'].join('\n');
+      const expected=raw.replace(a,ac).replace(b,bc);
+      const prefix='e2e-linker-vault-cleaner-'+scenario+'-';
+      const files=[];
+      let leaf, unblock, entered=false;
+      const assert=(ok,message)=>{if(!ok)throw Error(message)};
+      const modal=()=>[...document.querySelectorAll('.modal')].find(el=>
+        ['Clean links in entire vault','Link cleaning results'].includes(el.querySelector('h2')?.textContent?.trim()));
+      const button=(label,scope=modal())=>{
+        const el=[...scope.querySelectorAll('button')].find(el=>el.textContent?.trim()===label);
+        assert(el,'Missing button: '+label);return el;
+      };
+      const row=path=>{
+        const el=[...modal().querySelectorAll('.linker-cleaner-batch-list .setting-item')].find(el=>
+          el.querySelector('.setting-item-name')?.textContent?.trim()===path);
+        assert(el,'Missing managed note row: '+path);return el;
+      };
+      const toggle=el=>{const t=el.querySelector('.checkbox-container');assert(t,'Missing toggle');return t};
+      const search=value=>{
+        const el=modal().querySelector('input[type="text"]');
+        assert(el,'Missing search input');
+        el.value=value;el.dispatchEvent(new Event('input',{bubbles:true}));
+      };
+      const closed=()=>waitUntil({message:'Cleaner vault modal remained open',predicate:()=>!modal()});
+      const report=()=>waitUntil({message:'Cleaner result missing',predicate:()=>modal()?.querySelector('h2')?.textContent==='Link cleaning results'});
+      const available=()=>app.commands.commands['linker:clean-entire-vault'].checkCallback(true);
+      try{
+        Object.assign(plugin.settings,{language:'en',automaticWiki:false,automaticYouTube:false,
+          automaticWebTitles:false,currentNoteWebTitles:false,processNewNotes:false,
+          cleaner:{enabled:false,cleanOnPaste:false,disabledBuiltinIds:[],excludedDomains:[],customRules:[]}});
+        await plugin.saveSettings();
+        const first=await app.vault.create(fixturePrefix + prefix+'a.md',raw);files.push(first);
+        const second=await app.vault.create(fixturePrefix + prefix+'b.md',raw);files.push(second);
+        const untouched=await app.vault.create(fixturePrefix + prefix+'c.md',raw);files.push(untouched);
+        leaf=app.workspace.getLeaf('tab');await leaf.openFile(first);
+        const view=leaf.view;assert(view instanceof obsidianModule.MarkdownView,'No fixture editor');
+        await view.setState({...view.getState(),file:first.path,mode:'source'},{history:false});
+        app.workspace.setActiveLeaf(leaf,{focus:true});view.editor.focus();
+        const editor=view.editor;
+        // Intercept disk writes to fail immediately if any non-fixture note
+        // is targeted. The existing permanent-vault verifier is a second guard.
+        const allowed=new Set([second.path, ...(scenario==='stale-note'?[untouched.path]:[])]);
+        app.vault.process=async function(file,fn){
+          assert(allowed.has(file.path),'Attempted out-of-scope write: '+file.path);
+          if(scenario==='stop'){
+            entered=true;
+            await new Promise(resolve=>{unblock=resolve});
+          }
+          return originalProcess.call(this,file,text=>{const result=fn(text);writes.push(file.path);return result});
+        };
+        assert(!available(),'Vault command enabled with master off');
+        plugin.settings.cleaner.enabled=true;
+        Object.assign(plugin.settings,{automaticWiki:true,automaticYouTube:true,automaticWebTitles:true});
+        await plugin.saveSettings();
+        const open=async()=>{
+          assert(available(),'Command unavailable');
+          assert(app.commands.executeCommandById('linker:clean-entire-vault'),'Command not dispatched');
+          await waitUntil({message:'Vault preview missing',predicate:()=>!!modal()?.querySelector('input[type="text"]')});
+        };
+        await open();
+        assert(button('Apply').disabled,'Vault preview selected notes by default');
+        assert(!available(),'Conversion lock missing');
+        search(prefix);
+        assert(row(first.path)&&row(second.path)&&row(untouched.path),'Missing managed fixture rows');
+        assert(editor.getValue()===raw&&await app.vault.read(second)===raw,'Preview changed note');
+        if(scenario==='cancel'){
+          toggle(row(first.path)).click();button('Cancel').click();await closed();
+          assert(editor.getValue()===raw&&await app.vault.read(second)===raw,'Cancelled preview modified note');
+          await open();button('Cancel').click();await closed();
+        }else if(scenario==='stale-rules'){
+          toggle(row(second.path)).click();
+          plugin.settings.cleaner.excludedDomains=['example.com'];
+          await plugin.saveSettings();
+          button('Apply').click();await closed();
+          assert(await app.vault.read(second)===raw,'Rule change allowed stale write');
+        }else if(scenario==='stop'){
+          toggle(row(second.path)).click();
+          button('Apply').click();
+          await waitUntil({message:'Disk callback did not start',predicate:()=>entered});
+          button('Stop after current note').click();
+          unblock();unblock=undefined;
+          await report();
+          assert(await app.vault.read(second)===raw,'Stopped operation modified note');
+          button('Close').click();await closed();
+        }else if(scenario==='stale-note'){
+          toggle(row(first.path)).click();toggle(row(second.path)).click();toggle(row(untouched.path)).click();
+          await app.vault.modify(second,raw+'\nChanged after preview');
+          button('Apply').click();await report();
+          assert(modal().textContent.includes(second.path),'Stale path not reported');
+          assert(modal().textContent.includes('Skipped/failed: 1'),'Incorrect skipped count');
+          assert(editor.getValue()===expected,'Open editor not updated');
+          assert(await app.vault.read(second)===raw+'\nChanged after preview','Stale note overwritten');
+          assert(await app.vault.read(untouched)===expected,'Stable closed note not updated');
+          button('Close').click();await closed();
+          assert(writes.length===1&&writes[0]===untouched.path,'Unexpected disk writes');
+        }else{
+          button('Review links',row(first.path)).click();
+          const items=[...modal().querySelectorAll('.linker-cleaner-batch-list .setting-item')];
+          assert(items.length===2,'Incorrect eligible link count');
+          assert(items[1].textContent.includes('Before:')&&items[1].textContent.includes('After:'),'Missing exact diff');
+          toggle(items[1]).click();button('Back to notes').click();
+          toggle(row(second.path)).click();
+          button('Apply').click();await report();
+          assert(modal().textContent.includes('Cleaned 3 links in 2 notes'),'Incorrect apply count');
+          assert(editor.getValue()===raw.replace(b,bc),'Wrong selected editor links modified');
+          assert(await app.vault.read(second)===expected,'Closed note not updated');
+          button('Close').click();await closed();
+          editor.undo();await waitUntil({message:'Open note undo failed',predicate:()=>editor.getValue()===raw});
+          editor.redo();await waitUntil({message:'Open note redo failed',predicate:()=>editor.getValue()===raw.replace(b,bc)});
+          assert(writes.length===1&&writes[0]===second.path,'Unexpected disk writes');
+        }
+        if(scenario!=='stale-note')assert(await app.vault.read(untouched)===raw,'Unselected fixture was changed');
+        if(['cancel','stale-rules','stop'].includes(scenario))assert(writes.length===0,'Cancelled/stopped write occurred');
+        await waitUntil({message:'Vault lock not released',predicate:()=>available()});
+        assert(calls.length===0,'Cleaner initiated network requests');
+        return true;
+      }finally{
+        unblock?.();
+        if(modal()){
+          const close=[...modal().querySelectorAll('button')].find(el=>['Cancel','Close'].includes(el.textContent?.trim()));
+          if(close)close.click();
+        }
+        app.vault.process=originalProcess;service.request=originalRequest;
+        Object.assign(plugin.settings,previous);await plugin.saveSettings();
+        if(leaf)leaf.detach();
+        for(const file of files)if(app.vault.getAbstractFileByPath(file.path)===file)await app.vault.delete(file);
+      }
+    }});
+    expect(passed).toBe(true);
+  });
+});

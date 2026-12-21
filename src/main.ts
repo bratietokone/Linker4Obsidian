@@ -16,6 +16,7 @@ import { WebTitlePasteController } from './web-links/paste';
 import { ManualWebTitleController } from './web-links/manual';
 import { ManualCleanerController } from './web-links/cleaner/manual';
 import { CurrentCleanerController } from './web-links/cleaner/current';
+import { VaultCleanerController } from './web-links/cleaner/vault';
 import { localeFromLanguage, type TranslationKey } from './locales';
 import { resolvedLocale, tr } from './locales/translate';
 
@@ -72,8 +73,10 @@ export default class LinkerPlugin extends Plugin {
     cleanerManual.register(this);
     const cleanerCurrent = new CurrentCleanerController(this.app, () => this.settings, conversion);
     cleanerCurrent.register(this);
+    const cleanerVault = new VaultCleanerController(this.app, () => this.settings, conversion);
+    cleanerVault.register(this);
     this.refreshWebTitleSettings = () => webPaste.settingsChanged();
-    this.register(() => { cleanerCurrent.dispose(); conversion.dispose(); webPaste.dispose(); webManual.dispose(); cleanerManual.dispose(); titles.dispose(); });
+    this.register(() => { cleanerVault.dispose(); cleanerCurrent.dispose(); conversion.dispose(); webPaste.dispose(); webManual.dispose(); cleanerManual.dispose(); titles.dispose(); });
     const automatic = new AutomaticConversionController(this.app, () => this.settings,
       () => conversion.isApplying || webManual.isApplying || cleanerManual.isApplying, webPaste, webManual);
     automatic.register(this);

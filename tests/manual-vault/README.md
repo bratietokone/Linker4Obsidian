@@ -13,7 +13,7 @@ checkout of the branch to test, with Node.js 22 and a graphical session:
     OBSIDIAN_E2E_VISIBLE=1 npm run test:workspace:run
 
 This runs validation, type checking, lint, build, fast tests, E2E structural
-checks, and **all 14 desktop suites (59 cases at the time of writing)** in
+checks, and **all 15 desktop suites (64 cases at the time of writing)** in
 one Obsidian instance against **~/Linker-Test/Linker-Test**. The workspace
 runner uses a custom Vitest global setup; it does not create another vault.
 With OBSIDIAN_E2E_VISIBLE=1, the entire desktop run is visible.
@@ -70,6 +70,16 @@ selected destinations change, labels and protected links remain intact, and
 Undo/Redo restores the entire batch in one step. With the master off the
 command must be unavailable. No title requests or YouTube embedding should
 be triggered by applying the preview.
+
+For whole-vault cleaning, run **Preview and clean links in entire vault**
+in this synthetic vault only. Verify nothing is selected initially; search by
+path, review individual URLs, select a subset across notes, and cancel.
+Reopen, apply selected changes to a closed note and an open source note;
+verify skipped/protected links, the per-note result, and unchanged unselected
+notes. Undo in the open editor restores that note only (there is no global
+Undo for closed notes). Run again and change a selected note after preview;
+it must be skipped and reported. Stop applies between notes; already saved
+changes remain.
 
 ## Layout
 

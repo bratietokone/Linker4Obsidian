@@ -99,6 +99,8 @@ const app = {
   assert.equal(typeof commands['refresh-web-title'].editorCheckCallback, 'function');
   assert.equal(typeof commands['clean-web-link'].editorCheckCallback, 'function');
   assert.equal(typeof commands['clean-current-note'].editorCheckCallback, 'function');
+  assert.equal(typeof commands['clean-entire-vault'].checkCallback, 'function');
+  assert.equal(commands['clean-entire-vault'].checkCallback(true), false);
   assert.equal(commands['clean-current-note'].editorCheckCallback(true, {}, {file:activeFile}), false);
   assert.equal(commands['clean-web-link'].editorCheckCallback(true, {}, {file:activeFile}), false);
   assert.equal(typeof mockEvents['editor-menu'], 'function');

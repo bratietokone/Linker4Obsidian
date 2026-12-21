@@ -1,7 +1,8 @@
 import { App, Editor, MarkdownView, Notice, Plugin, TFile, type MarkdownFileInfo } from 'obsidian';
 import type { LinkerSettings } from '../settings/model';
 import { tr } from '../locales/translate';
-import { transformText, type TransformResult } from './transform';
+import type { TextEdit } from '../editor/changes';
+import { transformText } from './transform';
 import { ConfirmModal, diffExamples } from './confirmation';
 import { CurrentWebModal } from './current-web-modal';
 import { currentOptions, selectedCurrentResult, type CurrentSelection, type CurrentTitleProvider } from './current-web-plan';
@@ -41,7 +42,8 @@ export class ConversionController {
       s.additionalEmbedExtensions, s.additionalLinkExtensions]);
   }
 
-  private beginConversion(): (() => void) | null {
+  /** Shared lock for confirmed conversion and cleaning previews. */
+  beginConversion(): (() => void) | null {
     if (this.disposed) return null;
     if (this.conversionBusy) { new Notice(tr(this.settings, 'conversionBusy')); return null; }
     this.conversionBusy = true;
@@ -56,7 +58,8 @@ export class ConversionController {
       this.app.vault.getAbstractFileByPath(plan.path) === file;
   }
 
-  private applyEditor(editor: Editor, result: TransformResult): void {
+  /** Single editor transaction, with automatic conversion suppressed. */
+  applyEditor(editor: Editor, result: { edits: readonly TextEdit[] }): void {
     const changes = result.edits.map(edit => ({
       from: editor.offsetToPos(edit.from), to: editor.offsetToPos(edit.to), text: edit.insert
     }));

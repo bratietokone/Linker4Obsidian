@@ -74,8 +74,10 @@
   margin-bottom: var(--size-4-2);
 }
 
-.linker-cleaner-title h2 {
+.modal.linker-cleaner-modal .linker-cleaner-title h2 {
   margin: 0;
+  line-height: var(--line-height-tight, 1.3);
+  align-self: center;
   min-width: 0;
   overflow-wrap: anywhere;
 }
@@ -91,7 +93,7 @@
   min-height: 0;
   max-height: none;
   overflow-y: auto;
-  padding: var(--size-4-3) var(--size-4-2) var(--size-4-3) 0;
+  padding: var(--size-4-3, 12px) var(--size-4-2, 8px) var(--size-4-3, 12px) 0;
   display: flex;
   flex-direction: column;
   gap: var(--size-4-2);
@@ -107,10 +109,11 @@
   padding-top: var(--size-4-2);
 }
 
-.linker-cleaner-modal .linker-cleaner-header .setting-item,
-.linker-cleaner-modal .linker-cleaner-footer .setting-item {
+.modal.linker-cleaner-modal .linker-cleaner-layout .linker-cleaner-header .setting-item,
+.modal.linker-cleaner-modal .linker-cleaner-layout .linker-cleaner-footer .setting-item {
   padding: var(--size-4-1) 0;
   border: 0;
+  margin: 0;
   flex-wrap: wrap;
   gap: var(--size-4-2);
 }
@@ -132,6 +135,14 @@
   flex: 1 1 100%;
   justify-content: flex-end;
   padding: 0;
+}
+
+.modal.linker-cleaner-modal .linker-cleaner-layout .linker-cleaner-title .linker-cleaner-back {
+  align-self: center;
+  align-items: center;
+  padding: 0;
+  margin: 0;
+  border: 0;
 }
 
 .linker-cleaner-modal .linker-cleaner-back .setting-item-control {
@@ -170,6 +181,10 @@
   font-variant-numeric: tabular-nums;
 }
 
+.linker-cleaner-modal .linker-cleaner-selection-header {
+  padding-bottom: var(--size-4-2, 8px);
+}
+
 .linker-cleaner-modal .linker-cleaner-search-toolbar .setting-item-control {
   flex: 1 1 100%;
   width: 100%;
@@ -195,23 +210,56 @@
 }
 
 .linker-cleaner-modal input.linker-cleaner-checkbox {
-  appearance: auto;
-  accent-color: var(--interactive-accent);
   flex-shrink: 0;
   margin: 0;
   align-self: start;
   justify-self: start;
 }
 
-.linker-cleaner-modal .linker-cleaner-note-row,
-.linker-cleaner-modal .linker-cleaner-link-row {
+/* The native theme handles normal checkbox states. Some themes do not
+ * draw a mixed-state marker, so supply just that state using their colors. */
+.modal.linker-cleaner-modal input.linker-cleaner-checkbox:indeterminate {
+  position: relative;
+  background-color: var(--checkbox-color, var(--interactive-accent));
+  border-color: var(--checkbox-color, var(--interactive-accent));
+}
+
+.modal.linker-cleaner-modal input.linker-cleaner-checkbox:indeterminate:hover {
+  background-color: var(--checkbox-color-hover, var(--checkbox-color, var(--interactive-accent)));
+  border-color: var(--checkbox-color-hover, var(--checkbox-color, var(--interactive-accent)));
+}
+
+.modal.linker-cleaner-modal input.linker-cleaner-checkbox:indeterminate::after {
+  content: "";
+  display: block;
+  position: absolute;
+  inset: 50% auto auto 50%;
+  width: 60%;
+  height: 2px;
+  transform: translate(-50%, -50%);
+  mask: none;
+  clip-path: none;
+  border: 0;
+  border-radius: 1px;
+  background-color: var(--checkbox-marker-color, var(--text-on-accent));
+}
+
+/* The wrapper owns card spacing independently of theme Setting resets. */
+.linker-cleaner-modal .linker-cleaner-card {
+  box-sizing: border-box;
+  min-width: 0;
+  padding: var(--size-4-3, 12px);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m, 8px);
+}
+
+.modal.linker-cleaner-modal .linker-cleaner-layout .linker-cleaner-card > .setting-item {
   display: grid;
   align-items: start;
-  gap: var(--size-4-2);
+  gap: var(--size-4-2, 8px);
   margin: 0;
-  padding: var(--size-4-3);
-  border: 1px solid var(--background-modifier-border);
-  border-radius: var(--radius-m);
+  padding: 0;
+  border: 0;
   min-width: 0;
 }
 
@@ -268,6 +316,7 @@
 }
 
 .linker-cleaner-comparison {
+  overflow: hidden;
   width: 100%;
   box-sizing: border-box;
   background: var(--background-secondary);

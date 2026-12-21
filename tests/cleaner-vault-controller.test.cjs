@@ -89,7 +89,7 @@ function fixture(){
   const invoke=(checking=false)=>commands['clean-entire-vault'].checkCallback(checking);
   const allSettings=el=>[...el.settings,...el.children.flatMap(allSettings)];
   const control=label=>opened&&allSettings(opened.contentEl).flatMap(row=>row.controls).find(c=>c.text===label||c.buttonEl.attrs?.['aria-label']===label);
-  const rows=()=>opened?.contentEl.children.find(el=>el.cls==='linker-cleaner-batch-list')?.settings??[];
+  const rows=()=>opened?allSettings(opened.contentEl.children.find(el=>el.cls==='linker-cleaner-batch-list')):[];
   const review=()=>waitFor(()=>!!control('Continue'),'Review missing');
   const report=()=>waitFor(()=>!!control('Close'),'Report missing');
   const released=()=>waitFor(()=>!busy,'Lock not released');

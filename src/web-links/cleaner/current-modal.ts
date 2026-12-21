@@ -24,6 +24,7 @@ export class CleanerCurrentModal extends Modal {
   onOpen(): void {
     const t = (key: Parameters<typeof tr>[1], params = {}) => tr(this.settings, key, params);
     const { header, list, footer } = cleanerLayout(this, t('cleanerCurrentTitle'));
+    header.addClass('linker-cleaner-selection-header');
     renderCleanerNoteIdentity(header, this.path);
     header.createEl('p', { text: t('cleanerCurrentDescription') });
     const toolbar = header.createDiv({ cls: 'linker-cleaner-toolbar' });

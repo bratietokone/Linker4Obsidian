@@ -4,7 +4,7 @@ import { tr } from '../../locales/translate';
 import type { LinkerSettings } from '../../settings/model';
 import type { VaultScan, VaultSelection, VaultCleaningReport, CleaningIssue } from './vault-operation';
 import { renderCleaningRow } from './preview-row';
-import { addCleanerCheckbox, cleanerLayout, cleanerNotePath, renderCleanerNoteIdentity } from './preview-layout';
+import { addCleanerCheckbox, cleanerCard, cleanerLayout, cleanerNotePath, renderCleanerNoteIdentity } from './preview-layout';
 
 const NOTES_PER_PAGE = 20;
 const LINKS_PER_PAGE = 50;
@@ -77,6 +77,7 @@ export class CleanerVaultModal extends Modal {
   private renderReview(scan: VaultScan): void {
     const { header, list, footer } = cleanerLayout(this, this.translateCleaner('cleanerVaultTitle'));
     const { notes } = scan;
+    header.addClass('linker-cleaner-selection-header');
     header.createEl('p', { text: this.translateCleaner('cleanerVaultDescription') });
     if (scan.issues.length)
       header.createEl('p', { text: this.translateCleaner('cleanerVaultScanSkipped', { count: scan.issues.length }), cls: 'setting-item-description' });
@@ -130,7 +131,7 @@ export class CleanerVaultModal extends Modal {
       for (const { note, i } of matches.slice(page * NOTES_PER_PAGE, (page + 1) * NOTES_PER_PAGE)) {
         const selectedCount = this.selectedLinksByNote.get(i)?.size ?? 0;
         const { name, folder } = cleanerNotePath(note.path);
-        const row = new Setting(list).setName(name);
+        const row = cleanerCard(list).setName(name);
         row.settingEl.addClass('linker-cleaner-note-row');
         row.settingEl.setAttribute('data-note-path', note.path);
         row.descEl.createDiv({ text: folder, cls: 'linker-cleaner-note-folder' });
@@ -170,6 +171,7 @@ export class CleanerVaultModal extends Modal {
     const { header, list, footer } = cleanerLayout(this, this.translateCleaner('cleanerVaultDetailTitle'), {
       label: this.translateCleaner('cleanerVaultBack'), action: () => back(true)
     });
+    header.addClass('linker-cleaner-selection-header');
     renderCleanerNoteIdentity(header, note.path);
     const toolbar = header.createDiv({ cls: 'linker-cleaner-toolbar' });
     const summary = toolbar.createEl('p', { cls: 'linker-cleaner-summary' });

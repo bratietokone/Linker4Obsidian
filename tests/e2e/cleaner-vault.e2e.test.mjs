@@ -101,6 +101,10 @@ describe('Link Cleaner whole-vault preview (managed fixture writes only)',()=>{
         search(prefix);
         assert(row(first.path)&&row(second.path)&&row(untouched.path),'Missing managed fixture rows');
         assert(row(first.path).firstElementChild===toggle(row(first.path)),'Note checkbox is not first');
+        const card=row(first.path).closest('.linker-cleaner-card');
+        assert(card&&parseFloat(getComputedStyle(card).paddingLeft)>=8,'Note card has no inner spacing');
+        assert(card.getBoundingClientRect().top>=modal().querySelector('.linker-cleaner-search-toolbar').getBoundingClientRect().bottom+4,
+          'Search and card touch');
         assert(row(first.path).querySelector('.setting-item-name').textContent===first.name,'Note basename missing');
         assert(row(first.path).querySelector('.linker-cleaner-note-folder'),'Note folder missing');
         assert(modal().querySelector('.linker-cleaner-counters').children.length===2,'Separate counts missing');
@@ -146,6 +150,7 @@ describe('Link Cleaner whole-vault preview (managed fixture writes only)',()=>{
           assert(items.length===2,'Incorrect eligible link count');
           assert(modal().querySelector('h2').textContent==='Select links','Missing detail title');
           assert(items[1].firstElementChild===toggle(items[1]),'Link checkbox is not first');
+          assert(parseFloat(getComputedStyle(items[1].closest('.linker-cleaner-card')).paddingLeft)>=8,'Link card has no inner spacing');
           assert(footerButtons().at(-1).textContent==='Cancel','Detail Cancel must be last');
           const boxes=[...modal().querySelectorAll('.linker-cleaner-comparison')];
           assert(boxes.length===2&&boxes.every(el=>Math.abs(el.getBoundingClientRect().width-boxes[0].getBoundingClientRect().width)<2),

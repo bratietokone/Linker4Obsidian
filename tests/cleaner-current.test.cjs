@@ -113,7 +113,7 @@ function fixture(initial=raw){
   const invoke=(checking=false)=>commands['clean-current-note'].editorCheckCallback(checking,editor,view);
   const allSettings=el=>[...el.settings,...el.children.flatMap(allSettings)];
   const control=label=>allSettings(opened.contentEl).flatMap(row=>row.controls).find(c=>c.text===label||c.buttonEl.attrs?.['aria-label']===label);
-  const rows=()=>opened.contentEl.children.find(el=>el.cls==='linker-cleaner-batch-list')?.settings??[];
+  const rows=()=>allSettings(opened.contentEl.children.find(el=>el.cls==='linker-cleaner-batch-list'));
   const close=()=>opened?.close();
   notices.length=0;
   return {settings,file,view,editor,leaves,controller,invoke,control,rows,close,

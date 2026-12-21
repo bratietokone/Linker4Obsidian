@@ -20,6 +20,12 @@ export function cleanerLayout(modal: Modal, title: string, back?: { label: strin
   return { header, list, footer };
 }
 
+/** Keep presentation on the wrapper, not on Obsidian's Setting row.
+ * Native themes can reset a Setting's own padding and corner radius. */
+export function cleanerCard(parent: HTMLElement): Setting {
+  return new Setting(parent.createDiv({ cls: 'linker-cleaner-card' }));
+}
+
 export function cleanerNotePath(path: string): { name: string; folder: string } {
   const slash = path.lastIndexOf('/');
   return { name: path.slice(slash + 1), folder: slash < 0 ? '/' : path.slice(0, slash + 1) };

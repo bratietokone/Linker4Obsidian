@@ -59,6 +59,7 @@ describe('Link Cleaner current-note preview', () => {
           check(toggles().length===(scenario==='pagination'?50:3),'Unexpected number of eligible link rows');
           const first=modal().querySelector('.linker-cleaner-link-row');
           check(first.firstElementChild===toggles()[0],'Link checkbox is not first');
+          check(parseFloat(getComputedStyle(first.closest('.linker-cleaner-card')).paddingLeft)>=8,'Link card has no inner spacing');
           const boxes=[...modal().querySelectorAll('.linker-cleaner-comparison')];
           check(boxes.every(el=>Math.abs(el.getBoundingClientRect().width-boxes[0].getBoundingClientRect().width)<2),'URL comparison boxes differ in width');
           check([...modal().querySelectorAll('.linker-cleaner-footer button')].filter(el=>el.offsetWidth>0).at(-1).textContent==='Cancel','Cancel must be last');

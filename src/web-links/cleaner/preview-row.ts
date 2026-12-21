@@ -1,8 +1,7 @@
-import { Setting } from 'obsidian';
 import type { LinkerSettings } from '../../settings/model';
 import { tr } from '../../locales/translate';
 import type { CleaningChange } from './batch-plan';
-import { addCleanerCheckbox } from './preview-layout';
+import { addCleanerCheckbox, cleanerCard } from './preview-layout';
 
 export interface PreviewSegment { text: string; removed: boolean }
 
@@ -43,7 +42,7 @@ export function renderCleaningRow(el: HTMLElement, settings: LinkerSettings, cha
   line: number, checked: boolean, update: (value: boolean) => void): void {
   const { target, edit, removed } = change;
   const title = tr(settings, 'cleanerLine', { line });
-  const setting = new Setting(el).setName(title);
+  const setting = cleanerCard(el).setName(title);
   setting.settingEl.addClass('linker-cleaner-link-row');
   const comparison = setting.descEl.createDiv({ cls: 'linker-cleaner-comparison' });
   const before = comparison.createDiv({ cls: 'linker-cleaner-url-block' });

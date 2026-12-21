@@ -24,6 +24,7 @@ export class VaultCleanerController {
     const release = this.conversion.beginConversion();
     if (!release) return;
     let modal: CleanerVaultModal | undefined;
+    let phase = 'prepare';
     try {
       const live = this.settings().cleaner;
       const key = cleaningRuleKey(live);
@@ -32,34 +33,42 @@ export class VaultCleanerController {
       modal = new CleanerVaultModal(this.app, this.settings(), files.length);
       this.modal = modal;
       const active = modal;
-      active.open();
+      phase = 'open';
+      if (!await active.openForScan() || this.disposed || active.isDismissed) return;
+      phase = 'scan';
       const rulesCurrent = () => !this.disposed && cleaningRuleKey(this.settings().cleaner) === key;
-      const current = () => rulesCurrent() && !active.closed && !active.stopRequested;
+      const current = () => rulesCurrent() && !active.isDismissed && !active.stopRequested;
       const scan = await scanVaultCleaning(this.app, files, settings, current,
-        (done, total) => active.progress('cleanerVaultScanning', done, total));
-      if (this.disposed || active.closed) return;
+        (done, total) => active.updateCleanerProgress('cleanerVaultScanning', done, total));
+      if (this.disposed || active.isDismissed) return;
       if (!rulesCurrent()) { this.notify('cleanerVaultStaleRules'); return; }
       if (!scan.notes.length) {
         if (scan.issues.length) await active.report(scan, { files: 0, links: 0, issues: [], remaining: 0 });
         else this.notify('noChanges');
         return;
       }
+      phase = 'review';
       const selection = await active.choose(scan);
-      if (!selection || this.disposed || active.closed) return;
+      if (!selection || this.disposed || active.isDismissed) return;
       if (!rulesCurrent()) { this.notify('cleanerVaultStaleRules'); return; }
+      phase = 'apply';
       const report = await applyVaultCleaning(this.app, scan.notes, selection, settings, current,
         (editor, edits) => this.conversion.applyEditor(editor, { edits }),
-        (done, total) => active.progress('cleanerVaultApplying', done, total));
+        (done, total) => active.updateCleanerProgress('cleanerVaultApplying', done, total));
       if (this.disposed) return;
       if (!rulesCurrent()) this.notify('cleanerVaultStaleRules');
-      if (active.closed) this.notify('cleanerVaultApplied', { links: report.links, files: report.files,
+      if (active.isDismissed) this.notify('cleanerVaultApplied', { links: report.links, files: report.files,
         skipped: report.issues.length, remaining: report.remaining });
-      else await active.report(scan, report);
-    } catch { this.notify('cleanerFailed'); }
+      else { phase = 'report'; await active.report(scan, report); }
+    } catch (error) {
+      // Do not log note text, URLs or vault paths. Keep the failing stage
+      // and error class visible for desktop diagnostics.
+      console.error('Linker: vault cleaning failed during ' + phase, error instanceof Error ? error.name : 'Unknown error');
+      this.notify('cleanerFailed');
+    }
     finally {
-      if (modal && !modal.closed) modal.close();
-      this.modal = undefined;
-      release();
+      try { if (modal && !modal.isDismissed) modal.close(); }
+      finally { this.modal = undefined; release(); }
     }
   }
 

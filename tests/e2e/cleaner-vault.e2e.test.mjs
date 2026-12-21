@@ -72,7 +72,10 @@ describe('Link Cleaner whole-vault preview (managed fixture writes only)',()=>{
         const open=async()=>{
           assert(available(),'Command unavailable');
           assert(app.commands.executeCommandById('linker:clean-entire-vault'),'Command not dispatched');
-          await waitUntil({message:'Vault preview missing',predicate:()=>!!modal()?.querySelector('input[type="text"]')});
+          await waitUntil({message:'Vault preview missing',predicate:()=>!!modal()?.querySelector('input[type="text"]')||available()});
+          assert(modal()?.querySelector('input[type="text"]'),
+            'Vault command ended before preview; modal titles: '+[...document.querySelectorAll('.modal h2')].map(e=>e.textContent).join(' | ')+
+            '; Linker notices: '+[...document.querySelectorAll('.notice')].map(e=>e.textContent).filter(t=>t?.startsWith('Linker:')).join(' | '));
         };
         await open();
         assert(button('Apply').disabled,'Vault preview selected notes by default');

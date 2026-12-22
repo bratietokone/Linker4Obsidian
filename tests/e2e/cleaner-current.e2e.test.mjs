@@ -66,8 +66,16 @@ describe('Link Cleaner current-note preview', () => {
           check(first.querySelector('.linker-cleaner-before').textContent===tracked&&
             first.querySelector('.linker-cleaner-after .linker-cleaner-preview-url').textContent===clean,'Missing exact URL diff');
           check(first.querySelector('del')?.textContent==='&utm_source=fixture','Removed parameter not highlighted');
+          const after=first.querySelector('.linker-cleaner-after .linker-cleaner-preview-url');
+          const probe=document.createElement('span');
+          probe.style.color='var(--text-success, var(--text-normal))';
+          after.append(probe);
+          try { check(getComputedStyle(after).color===getComputedStyle(probe).color,'Cleaned URL does not use theme success color'); }
+          finally { probe.remove(); }
+          check(button('Select all').disabled&&!button('Deselect all').disabled,'Initial full selection controls incorrect');
           if(scenario==='cancel'){
             button('Deselect all').click();check(button('Apply').disabled,'Apply enabled with no selected links');
+            check(button('Deselect all').disabled&&!button('Select all').disabled,'Empty selection controls incorrect');
             button('Select all').click();check(!button('Apply').disabled,'Apply stayed disabled after selection');
             button('Cancel').click();await closed();
             check(editor.getValue()===raw,'Cancellation changed content');
@@ -90,7 +98,10 @@ describe('Link Cleaner current-note preview', () => {
               toggles()[0].click();button('Previous').click();
               expected=Array(50).fill(tracked).concat(clean).join('\n');
             }else{
-              toggles()[0].click(); // leave the first URL intact
+              const label=first.querySelector('.setting-item-name label');
+              check(label?.control===toggles()[0],'Line label not associated with checkbox');
+              label.click(); // leave the first URL intact
+              check(!toggles()[0].checked&&!button('Select all').disabled,'Line label did not deselect link');
               expected=raw.replace(labeled,cleanLabel).replace(youtube,cleanYT);
             }
             button('Apply').click();await closed();

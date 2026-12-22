@@ -8,7 +8,7 @@ let opened;
 class Element {
   constructor(text='',cls=''){this.text=text;this.cls=cls;this.children=[];this.settings=[];this.scrollTop=0}
   empty(){this.children=[];this.settings=[]}
-  createEl(_tag,opts={}){const e=new Element(opts.text,opts.cls);this.children.push(e);return e}
+  createEl(_tag,opts={}){const e=new Element(opts.text,opts.cls);e.attrs=opts.attr;this.children.push(e);return e}
   createDiv(opts){return this.createEl('div',opts)}
   createSpan(opts){return this.createEl('span',opts)}
   addClass(cls){this.cls+=' '+cls}
@@ -30,10 +30,10 @@ class Control {
   click(){if(!this.disabled)this.callback()}
 }
 class Setting {
-  constructor(el){el.settings.push(this);this.settingEl=new Element();this.descEl=new Element();this.controls=[];
+  constructor(el){el.settings.push(this);this.settingEl=new Element();this.nameEl=new Element();this.descEl=new Element();this.controls=[];
     this.controlEl={createEl:()=>{const control=new Control();this.controls.push(control);
       control.addEventListener=(_event,fn)=>{control.change=value=>{control.checked=value;control.indeterminate=false;fn()}};return control}}}
-  setName(name){this.name=name;return this}
+  setName(name){this.name=name;this.nameEl.setText(name);return this}
   addButton(fn){const control=new Control();this.controls.push(control);fn(control);return this}
   addToggle(fn){return this.addButton(fn)}
 }
@@ -124,11 +124,17 @@ const tests=[
   ()=>{const f=fixture();assert.equal(f.invoke(true),true);assert.equal(opened,undefined);assert.equal(f.invoke(),true);
     assert.equal(f.isBusy,true);assert.equal(f.invoke(true),false);assert.equal(f.text,raw);
     assert.equal(f.rows().length,2);assert.equal(f.rows()[0].name,'Line 1');assert.equal(f.rows()[1].name,'Line 2');
-    f.rows()[0].controls[0].change(false);f.control('Apply').click();
+    assert.equal(f.control('Select all').disabled,true);
+    assert.equal(f.rows()[0].nameEl.children[0].attrs.for,f.rows()[0].controls[0].id);
+    assert.notEqual(f.rows()[0].controls[0].id,f.rows()[1].controls[0].id);
+    f.rows()[0].controls[0].change(false);assert.equal(f.control('Select all').disabled,false);
+    f.control('Apply').click();
     assert.equal(f.text,raw.replace(labeled,labeledClean));assert.equal(f.writes,1);assert.equal(f.isBusy,false);
     assert.match(notices.at(-1),/cleaned 1 links/);},
   ()=>{const f=fixture();f.invoke();f.control('Deselect all').click();assert.equal(f.control('Apply').disabled,true);
+    assert.equal(f.control('Deselect all').disabled,true);assert.equal(f.control('Select all').disabled,false);
     f.control('Select all').click();assert.equal(f.control('Apply').disabled,false);
+    assert.equal(f.control('Select all').disabled,true);assert.equal(f.control('Deselect all').disabled,false);
     f.control('Cancel').click();assert.equal(f.text,raw);assert.equal(f.writes,0);assert.equal(f.isBusy,false);},
   ()=>{const f=fixture();f.invoke();f.close();assert.equal(f.writes,0);assert.equal(f.isBusy,false);},
   ()=>{const f=fixture();f.settings.cleaner.enabled=false;assert.equal(f.invoke(true),false);assert.equal(f.invoke(),false);assert.equal(f.writes,0);},

@@ -170,6 +170,8 @@
 }
 
 .linker-cleaner-counters {
+  justify-content: flex-start;
+  column-gap: var(--size-4-4, 16px);
   padding: var(--size-4-2) 0;
   color: var(--text-normal);
   font-variant-numeric: tabular-nums;
@@ -248,7 +250,7 @@
 .linker-cleaner-modal .linker-cleaner-card {
   box-sizing: border-box;
   min-width: 0;
-  padding: var(--size-4-3, 12px);
+  padding: var(--size-4-2, 8px) var(--size-4-3, 12px);
   border: 1px solid var(--background-modifier-border);
   border-radius: var(--radius-m, 8px);
 }
@@ -278,7 +280,21 @@
   font-weight: var(--font-medium);
 }
 
+.linker-cleaner-modal .linker-cleaner-note-row .linker-cleaner-note-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--size-4-2, 8px);
+  row-gap: 0;
+  overflow-wrap: anywhere;
+}
+
+.linker-cleaner-modal .linker-cleaner-note-row .linker-cleaner-note-meta > span {
+  min-width: 0;
+}
+
 .linker-cleaner-modal .linker-cleaner-note-row .setting-item-control {
+  align-self: center;
   padding: 0;
   margin: 0;
 }
@@ -299,7 +315,11 @@
 .linker-cleaner-modal .linker-cleaner-link-row .setting-item-name {
   grid-column: 2;
   grid-row: 1;
-  font-weight: var(--font-medium);
+  font-weight: var(--font-semibold);
+}
+
+.linker-cleaner-modal .linker-cleaner-link-row .setting-item-name label {
+  cursor: pointer;
 }
 
 .linker-cleaner-modal .linker-cleaner-link-row .setting-item-description {
@@ -324,7 +344,7 @@
 }
 
 .linker-cleaner-url-block {
-  padding: var(--size-4-2);
+  padding: var(--size-4-1, 4px) var(--size-4-2, 8px);
   color: var(--text-normal);
   min-width: 0;
 }
@@ -336,7 +356,7 @@
 .linker-cleaner-url-label {
   color: var(--text-muted);
   font-size: var(--font-ui-smaller);
-  margin-bottom: var(--size-4-1);
+  margin-bottom: var(--size-2-1, 2px);
 }
 
 .linker-cleaner-comparison .linker-cleaner-preview-url {
@@ -358,11 +378,11 @@
 }
 
 .linker-cleaner-after .linker-cleaner-preview-url {
-  color: var(--text-normal);
+  color: var(--text-success, var(--text-normal));
 }
 
 .linker-cleaner-removed {
-  margin-top: var(--size-4-2);
+  margin-top: var(--size-4-1, 4px);
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;

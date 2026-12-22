@@ -30,13 +30,18 @@ export class CleanerCurrentModal extends Modal {
     const toolbar = header.createDiv({ cls: 'linker-cleaner-toolbar' });
     const summary = toolbar.createEl('p', { cls: 'linker-cleaner-summary' });
     let renderPage = () => {};
+    let selectAll!: ButtonComponent, selectNone!: ButtonComponent;
     new Setting(toolbar)
-      .addButton(btn => btn.setButtonText(t('cleanerSelectAll')).onClick(() => {
-        this.selected = new Set(this.changes.map((_, i) => i)); renderPage();
-      }))
-      .addButton(btn => btn.setButtonText(t('cleanerSelectNone')).onClick(() => {
-        this.selected.clear(); renderPage();
-      }));
+      .addButton(btn => {
+        selectAll = btn.setButtonText(t('cleanerSelectAll')).onClick(() => {
+          this.selected = new Set(this.changes.map((_, i) => i)); renderPage();
+        });
+      })
+      .addButton(btn => {
+        selectNone = btn.setButtonText(t('cleanerSelectNone')).onClick(() => {
+          this.selected.clear(); renderPage();
+        });
+      });
     let prev!: ButtonComponent, next!: ButtonComponent, apply!: ButtonComponent;
     const pages = Math.ceil(this.changes.length / PAGE_SIZE);
     const nav = pages > 1 ? new Setting(footer).addButton(btn => {
@@ -61,6 +66,8 @@ export class CleanerCurrentModal extends Modal {
     const updateSummary = () => {
       summary.setText(t('cleanerLinksSelected', { count: this.selected.size, total: this.changes.length }));
       apply.setDisabled(!this.selected.size);
+      selectAll.setDisabled(this.selected.size === this.changes.length);
+      selectNone.setDisabled(!this.selected.size);
     };
     renderPage = () => {
       list.empty();

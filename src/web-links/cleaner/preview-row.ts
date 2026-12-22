@@ -3,6 +3,8 @@ import { tr } from '../../locales/translate';
 import type { CleaningChange } from './batch-plan';
 import { addCleanerCheckbox, cleanerCard } from './preview-layout';
 
+let nextPreviewCheckboxId = 0;
+
 export interface PreviewSegment { text: string; removed: boolean }
 
 /** Compare raw, ordered query fields rather than decoded/re-encoded URLs.
@@ -57,5 +59,10 @@ export function renderCleaningRow(el: HTMLElement, settings: LinkerSettings, cha
   const parameters = setting.descEl.createDiv({ cls: 'linker-cleaner-removed' });
   parameters.createSpan({ text: tr(settings, 'cleanerPreviewRemoved') + ':' });
   for (const name of new Set(removed)) parameters.createSpan({ text: name, cls: 'linker-cleaner-parameter' });
-  addCleanerCheckbox(setting, title, checked, false, update);
+  const input = addCleanerCheckbox(setting, title, checked, false, update);
+  // A native label expands the click target without changing the checkbox
+  // appearance, keyboard behavior or selection semantics.
+  input.id = 'linker-cleaner-preview-' + ++nextPreviewCheckboxId;
+  setting.nameEl.empty();
+  setting.nameEl.createEl('label', { text: title, attr: { for: input.id } });
 }

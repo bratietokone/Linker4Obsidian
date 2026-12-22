@@ -77,8 +77,14 @@ path, review individual URLs, check that only removed fields are struck
 through, and select a subset across notes. Confirm selection or return to
 the list via the back arrow without modifying files; Cancel discards that note's
 draft. Check that the basename and folder are separate, selection checkboxes
-are first, comparison blocks have equal widths, and Cancel is rightmost. Verify a partially selected note is marked as mixed and search and
-scroll position are preserved. The global confirmation must show selected
+are first, comparison blocks have equal widths, and Cancel is rightmost.
+Verify the cleaned URL uses the theme success color and the original URL
+retains its deletion marks in both light and dark themes. Clicking a line
+label must toggle only that link. Select-all and deselect-all buttons must
+disable at full and empty selection respectively, including when a search
+hides some notes. Verify the compact note details wrap at a narrow width,
+a partially selected note is marked as mixed, and search and scroll
+position are preserved. The global confirmation must show selected
 note/link counts and the backup/Undo warning. Returning from confirmation
 or closing it must not write any files. Check that the header and footer
 stay visible while only the list scrolls, including in a smaller window.

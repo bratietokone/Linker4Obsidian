@@ -97,6 +97,11 @@ describe('Link Cleaner whole-vault preview (managed fixture writes only)',()=>{
         const metric=label=>[...modal().querySelectorAll('.linker-cleaner-metric')].find(el=>el.querySelector('span')?.textContent===label)?.querySelector('strong')?.textContent;
         await open();
         assert(button('Continue').disabled,'Vault preview selected notes by default');
+        assert(button('Deselect all').disabled,'Empty vault selection can be cleared');
+        button('Select all notes').click();
+        assert(button('Select all notes').disabled&&!button('Deselect all').disabled,'Full vault selection controls incorrect');
+        button('Deselect all').click();
+        assert(button('Continue').disabled&&button('Deselect all').disabled,'Clearing vault selection failed');
         assert(!available(),'Conversion lock missing');
         search(prefix);
         assert(row(first.path)&&row(second.path)&&row(untouched.path),'Missing managed fixture rows');
@@ -106,7 +111,9 @@ describe('Link Cleaner whole-vault preview (managed fixture writes only)',()=>{
         assert(card.getBoundingClientRect().top>=modal().querySelector('.linker-cleaner-search-toolbar').getBoundingClientRect().bottom+4,
           'Search and card touch');
         assert(row(first.path).querySelector('.setting-item-name').textContent===first.name,'Note basename missing');
-        assert(row(first.path).querySelector('.linker-cleaner-note-folder'),'Note folder missing');
+        assert(row(first.path).querySelector('.linker-cleaner-note-meta .linker-cleaner-note-folder'),'Note folder missing');
+        assert(row(first.path).querySelector('.linker-cleaner-note-meta').textContent.includes('Selected links: 0 of 2'),'Note selection count missing');
+        assert(getComputedStyle(modal().querySelector('.linker-cleaner-counters')).justifyContent==='flex-start','Counters not grouped');
         assert(modal().querySelector('.linker-cleaner-counters').children.length===2,'Separate counts missing');
         const footerButtons=()=>[...modal().querySelectorAll('.linker-cleaner-footer button')].filter(el=>el.offsetWidth>0);
         assert(footerButtons().at(-1).textContent==='Cancel','Cancel must be last');
@@ -145,7 +152,7 @@ describe('Link Cleaner whole-vault preview (managed fixture writes only)',()=>{
           button('Close').click();await closed();
           assert(writes.length===1&&writes[0]===untouched.path,'Unexpected disk writes');
         }else{
-          button('Links',row(first.path)).click();
+          button('Select links',row(first.path)).click();
           const items=[...modal().querySelectorAll('.linker-cleaner-batch-list .setting-item')];
           assert(items.length===2,'Incorrect eligible link count');
           assert(modal().querySelector('h2').textContent==='Select links','Missing detail title');
@@ -159,12 +166,21 @@ describe('Link Cleaner whole-vault preview (managed fixture writes only)',()=>{
             items[1].querySelector('.linker-cleaner-after .linker-cleaner-preview-url').textContent==='https://example.org/b?x=2'&&
             items[1].querySelector('del')?.textContent==='fbclid=x&','Missing exact diff');
           assert(![...modal().querySelectorAll('button')].some(b=>b.textContent==='Continue'||b.textContent==='Apply'),'Detail exposes global apply');
-          toggle(items[1]).click();button('Cancel').click();
+          assert(button('Deselect all').disabled,'Empty detail selection can be cleared');
+          button('Select all').click();
+          assert(button('Select all').disabled&&!button('Deselect all').disabled,'Full detail selection controls incorrect');
+          button('Deselect all').click();
+          const item=[...modal().querySelectorAll('.linker-cleaner-link-row')][1];
+          const label=item.querySelector('.setting-item-name label');
+          assert(label?.control===toggle(item),'Line label not associated with checkbox');
+          label.click();
+          assert(toggle(item).checked&&!button('Deselect all').disabled,'Line label did not select link');
+          button('Cancel').click();
           assert(!toggle(row(first.path)).checked&&!toggle(row(first.path)).indeterminate,'Cancel selection kept draft');
-          button('Links',row(first.path)).click();toggle([...modal().querySelectorAll('.linker-cleaner-batch-list .setting-item')][1]).click();
+          button('Select links',row(first.path)).click();toggle([...modal().querySelectorAll('.linker-cleaner-batch-list .setting-item')][1]).click();
           button('Back to notes').click();
           assert(toggle(row(first.path)).indeterminate,'Back arrow did not retain selection');
-          button('Links',row(first.path)).click();
+          button('Select links',row(first.path)).click();
           button('Confirm selection').click();
           assert(toggle(row(first.path)).indeterminate,'Partial note not indicated');
           assert(modal().querySelector('input[type="text"]').value===prefix,'Search lost on returning to notes');

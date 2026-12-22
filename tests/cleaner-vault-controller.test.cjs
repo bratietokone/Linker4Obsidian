@@ -7,7 +7,7 @@ const notices=[];
 class Element {
   constructor(text='',cls=''){this.text=text;this.cls=cls;this.children=[];this.settings=[];this.scrollTop=0}
   empty(){this.children=[];this.settings=[]}
-  createEl(_tag,opts={}){const el=new Element(opts.text,opts.cls);this.children.push(el);return el}
+  createEl(_tag,opts={}){const el=new Element(opts.text,opts.cls);el.attrs=opts.attr;this.children.push(el);return el}
   createDiv(opts){return this.createEl('div',opts)}
   createSpan(opts){return this.createEl('span',opts)}
   addClass(cls){this.cls+=' '+cls}
@@ -29,10 +29,10 @@ class Control {
   click(){if(!this.disabled)this.callback()}
 }
 class Setting {
-  constructor(el){el.settings.push(this);this.settingEl=new Element();this.descEl=new Element();this.controls=[];
+  constructor(el){el.settings.push(this);this.settingEl=new Element();this.nameEl=new Element();this.descEl=new Element();this.controls=[];
     this.controlEl={createEl:()=>{const control=new Control();this.controls.push(control);
       control.addEventListener=(_event,fn)=>{control.change=value=>{control.checked=value;control.indeterminate=false;fn()}};return control}}}
-  setName(name){this.name=name;return this}
+  setName(name){this.name=name;this.nameEl.setText(name);return this}
   setDesc(desc){this.desc=desc;return this}
   addButton(fn){const control=new Control();this.controls.push(control);fn(control);return this}
   addToggle(fn){return this.addButton(fn)}
@@ -101,8 +101,18 @@ function fixture(){
     const f=fixture();assert.equal(f.invoke(true),true);assert.equal(opened,undefined);assert.equal(f.invoke(),true);
     await f.review();assert.equal(f.control('Continue').disabled,true);assert.equal(f.invoke(true),false);
     assert.deepEqual(f.rows().map(row=>row.name),['a.md','b.md']);assert.deepEqual(f.writes,[]);
-    const a=f.rows()[0];a.controls[0].click(); // Links
-    assert.deepEqual(f.rows().map(row=>row.name),['Line 1','Line 2']);f.rows()[1].controls[0].change(true);
+    assert.equal(f.control('Deselect all').disabled,true);
+    f.control('Select all notes').click();
+    assert.equal(f.control('Select all notes').disabled,true);
+    assert.equal(f.control('Deselect all').disabled,false);
+    f.control('Deselect all').click();
+    assert.equal(f.control('Deselect all').disabled,true);
+    const a=f.rows()[0];a.controls[0].click(); // Select links
+    assert.deepEqual(f.rows().map(row=>row.name),['Line 1','Line 2']);
+    assert.equal(f.control('Deselect all').disabled,true);
+    f.control('Select all').click();assert.equal(f.control('Select all').disabled,true);
+    f.control('Deselect all').click();assert.equal(f.control('Deselect all').disabled,true);
+    f.rows()[1].controls[0].change(true);assert.equal(f.control('Deselect all').disabled,false);
     assert.equal(f.control('Continue'),undefined,'Detail can apply vault changes');
     assert.equal(f.transactions,0);assert.deepEqual(f.writes,[]);
     f.control('Cancel').click();assert.equal(f.rows()[0].controls[1].indeterminate,false);

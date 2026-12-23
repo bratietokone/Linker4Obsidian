@@ -4,8 +4,9 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "test": "vitest run --config vitest.config.mjs",
-    "test:native": "vitest run --config vitest.native.config.mjs"
+    "test": "npm run test:dependencies && vitest run --config vitest.config.mjs",
+    "test:native": "npm run test:dependencies && vitest run --config vitest.native.config.mjs",
+    "test:dependencies": "node dependency-smoke.mjs"
   },
   "devDependencies": {
     "obsidian-integration-testing": "19.0.0",
@@ -28,6 +29,9 @@
       "minimatch": "^11.0.13"
     },
     "puppeteer-core": "26.1.0",
-    "css-what": "8.1.0"
+    "css-what": "8.1.0",
+    "parse5": "8.1.1",
+    "parse5-htmlparser2-tree-adapter": "8.0.2",
+    "parse5-parser-stream": "8.1.1"
   }
 }

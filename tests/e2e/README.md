@@ -117,7 +117,8 @@ A subsequent isolated Fedora 45 VM run at aa554cd on 2026-12-13 passed
 all 20 existing desktop cases with the updated dependency tree (5 suites,
 8.65 s); both lockfile audits reported zero findings. See
 [the integration acceptance record](../../docs/INTEGRATION_TEST_PLAN.md).
-The independent Cheerio smoke result is still outstanding in that record.
+The independent Cheerio smoke was not recorded at that historical checkpoint;
+the separate smoke is now automated (see below).
 
 Temporary npm overrides in the nested manifest:
 - obsidian-integration-testing -> webdriverio 9.32.0: updates the WDIO family,
@@ -130,6 +131,9 @@ Temporary npm overrides in the nested manifest:
 - readdir-glob -> minimatch ^11.0.13: resolves the remaining minimatch findings.
 - chromium-bidi -> zod ^4.6.6: keeps the patched Zod release.
 - css-what 8.1.0: resolves selector parser advisories in Cheerio's tree.
+- parse5 8.1.1, parse5-htmlparser2-tree-adapter 8.0.2 and
+  parse5-parser-stream 8.1.1: address GHSA-wp8c-jm64-5g84 without changing
+  the test harness or WDIO version.
 
 Several overrides cross upstream major-version or peer ranges (especially
 Puppeteer, glob, minimatch, and the ESM-only css-what). A successful audit
@@ -137,12 +141,37 @@ does not establish runtime compatibility. Reassess overrides on every
 harness upgrade, remove them when upstream ranges permit, and do not use
 forced audit downgrades or bypass peer resolution.
 
-Before accepting the updated dependencies, install from the nested lockfile
-in a dedicated test VM, run the lockfile audit and check, and run all 20 real
-Obsidian E2E cases. Check Cheerio's selector compatibility independently:
-from tests/e2e after setup, run
+Before accepting updated dependencies, install from the nested lockfile in a
+dedicated test VM, run the lockfile audit and check, and run all desktop E2E
+cases in the permanent workspace. The separate no-GUI dependency smoke runs
+after setup and before both ordinary and native E2E. It checks Cheerio HTML,
+XML, buffer and streamed input, selectors and serialization through ESM and
+CommonJS, plus the WebDriverIO and Obsidian harness imports:
 
-    node --input-type=module -e 'import {load} from "cheerio"; import assert from "node:assert/strict"; const $ = load("<ul><li class=x>one</li><li>two</li></ul>"); assert.equal($("ul > li.x").text(),"one"); assert.equal($("li:first-child").text(),"one"); assert.equal($("li:not(.x)").text(),"two");'
+    npm --prefix tests/e2e run test:dependencies
+
+### 2026-12-23 audit remediation checkpoint
+
+The post-PR #44 main audit (9b23399, CI run 51310675301) identified one
+moderate root-tree entry (semver, GHSA-rfgr-cjwv-66j6) and ten high-severity
+E2E dependency entries. The root lock now uses semver 6.3.2 and 7.8.6;
+a scoped override for node-exports-info ensures its compatible 6.x release.
+Root audit: zero findings. parse5-family upgrades remove three E2E entries.
+Seven high-severity E2E entries remain through the domutils advisory
+family (GHSA-42h4-gpjh-8xhf, GHSA-qx47-vpjg-465w, GHSA-f3vc-4w2g-4762,
+GHSA-5pwf-qwq7-cwxj, GHSA-pvqx-4ghw-x6gp, GHSA-67qx-9g9r-35qr).
+These are affected dependency-tree entries, not seven distinct plugin runtime
+vulnerabilities. The test dependencies are not bundled in Linker.
+
+Tested but rejected: forcing domutils 4.1.2 breaks the current CSS selector
+adapter (missing isTag); forcing css-select 7.0.0 also breaks Cheerio's
+selector import (missing _compileToken). Both had a green npm audit but
+failed the real selector smoke on Node 22.23.4. Do not retain those overrides,
+downgrade obsidian-integration-testing to 1.1.2, or mask the findings.
+The compatible partial update passed the dependency smoke on Node 22.23.4
+with npm 10.9.9. Real-Obsidian acceptance is still required. Track the
+remaining upstream compatibility work under issue #9; use only the isolated
+synthetic test vault meanwhile.
 
 A separate Obsidian profile and vault are not a security sandbox. Prefer a
 disposable dedicated test VM without personal vaults, credentials, shared

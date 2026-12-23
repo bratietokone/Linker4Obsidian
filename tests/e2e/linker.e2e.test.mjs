@@ -153,32 +153,38 @@ describe('Linker in a real Obsidian (test vault)', () => {
   });
 
   it('switches external link handling in the actual settings UI', async () => {
-    const result = await run(async ({ app }) => {
+    const result = await run(async ({ app, lib: { waitUntil } }) => {
       const plugin = app.plugins.plugins.linker;
       plugin.settings.language = 'en';
       plugin.settings.externalEnabled = true;
       await plugin.saveSettings();
-      app.setting.open();
-      app.setting.openTabById('linker');
-      const tabButton = [...document.querySelectorAll('.modal button')]
-        .find(button => button.textContent?.trim() === 'External files and folders');
-      if (!tabButton) throw new Error('External links settings section not found');
-      tabButton.click();
+      const row = name => [...document.querySelectorAll('.setting-item')].find(item =>
+        item.querySelector('.setting-item-name')?.textContent?.trim() === name);
+      const toggle = () => row('Enable external links')?.querySelector('.checkbox-container');
+      // Older Obsidian uses Linker's navigation button; 1.13+ renders a native
+      // declarative page as a clickable setting row. Exercise either real UI.
+      const navigation = () => [...document.querySelectorAll('.modal button')]
+        .find(button => button.textContent?.trim() === 'External files and folders') ??
+        row('External files and folders');
+      try {
+        app.setting.open();
+        app.setting.openTabById('linker');
+        await waitUntil({ message: 'External links settings section not found',
+          predicate: () => Boolean(toggle() || navigation()) });
+        if (!toggle()) navigation().click();
+        await waitUntil({ message: 'External link switch not found',
+          predicate: () => Boolean(toggle()) });
 
-      const items = [...document.querySelectorAll('.setting-item')];
-      const row = items.find(item =>
-        item.querySelector('.setting-item-name')?.textContent?.trim() === 'Enable external links');
-      const toggle = row?.querySelector('.checkbox-container');
-      if (!toggle) throw new Error('External link switch not found');
-
-      toggle.click();
-      await new Promise(resolve => setTimeout(resolve, 100));
-      const off = plugin.settings.externalEnabled;
-      toggle.click();
-      await new Promise(resolve => setTimeout(resolve, 100));
-      const on = plugin.settings.externalEnabled;
-      app.setting.close();
-      return { off, on };
+        toggle().click();
+        await new Promise(resolve => setTimeout(resolve, 100));
+        const off = plugin.settings.externalEnabled;
+        toggle().click();
+        await new Promise(resolve => setTimeout(resolve, 100));
+        const on = plugin.settings.externalEnabled;
+        return { off, on };
+      } finally {
+        app.setting.close();
+      }
     });
     expect(result).toEqual({ off: false, on: true });
   });

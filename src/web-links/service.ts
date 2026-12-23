@@ -26,7 +26,7 @@ interface Job {
   promise: Promise<string | null>;
   resolve: (value: string | null) => void;
   settled: boolean;
-  timer?: ReturnType<typeof setTimeout>;
+  timer?: number;
 }
 
 /** Slots follow the underlying request, not the caller's timeout. The
@@ -80,7 +80,7 @@ export class WebTitleService {
   private settle(job: Job, title: string | null): void {
     if (job.settled) return;
     job.settled = true;
-    if (job.timer !== undefined) clearTimeout(job.timer);
+    if (job.timer !== undefined) window.clearTimeout(job.timer);
     job.resolve(title);
   }
 
@@ -100,7 +100,7 @@ export class WebTitleService {
       const job = this.queue.shift();
       if (!job) break;
       this.active.add(job);
-      job.timer = setTimeout(() => {
+      job.timer = window.setTimeout(() => {
         this.settle(job, null);
         this.pump();
       }, this.options.timeoutMs);

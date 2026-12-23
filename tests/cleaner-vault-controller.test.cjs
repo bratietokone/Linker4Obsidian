@@ -2,11 +2,11 @@
 const assert=require('node:assert/strict');
 const Module=require('node:module');
 const {buildSync}=require('esbuild');
-let opened, deferredOpen=false;
+let opened, deferredOpen=false, openFailure, renderFailure;
 const notices=[];
 class Element {
   constructor(text='',cls=''){this.text=text;this.cls=cls;this.children=[];this.settings=[];this.scrollTop=0}
-  empty(){this.children=[];this.settings=[]}
+  empty(){if(renderFailure!==undefined){const error=renderFailure;renderFailure=undefined;throw error;}this.children=[];this.settings=[]}
   createEl(_tag,opts={}){const el=new Element(opts.text,opts.cls);el.attrs=opts.attr;this.children.push(el);return el}
   createDiv(opts){return this.createEl('div',opts)}
   createSpan(opts){return this.createEl('span',opts)}
@@ -42,6 +42,7 @@ class Modal {
   constructor(){this.contentEl=new Element();this.modalEl=new Element()}
   open(){
     opened=this;
+    if(openFailure!==undefined)throw openFailure;
     // The host may save selection state when opening a modal. Subclasses
     // must not use that generic property for their application state.
     this.selection={anchorNode:null};
@@ -72,7 +73,7 @@ async function waitFor(predicate,message){
   throw Error(message+'; notices: '+notices.join(' | '));
 }
 function fixture(){
-  notices.length=0;opened=undefined;deferredOpen=false;
+  notices.length=0;opened=undefined;deferredOpen=false;openFailure=undefined;renderFailure=undefined;
   const settings={language:'en',cleaner:{enabled:true,cleanOnPaste:false,disabledBuiltinIds:[],excludedDomains:[],customRules:[]}};
   const files=[{path:'a.md',extension:'md'},{path:'b.md',extension:'md'}];
   const contents=new Map(files.map(file=>[file,raw]));
@@ -143,6 +144,21 @@ function fixture(){
   }
   {
     const f=fixture();f.invoke();await f.review();f.controller.dispose();await f.released();assert.deepEqual(f.writes,[]);
+  }
+  // Both an immediate host-open error and a deferred render failure
+  // must release the shared lock without scanning or changing files.
+  for(const failure of ['open','render']){
+    const f=fixture(), errors=[], log=console.error;
+    console.error=(...args)=>errors.push(args);
+    try{
+      if(failure==='open')openFailure=new TypeError('fixture');
+      else {deferredOpen=true;renderFailure='arbitrary rejected value'}
+      f.invoke();await f.released();
+      assert.equal(f.reads,0);assert.equal(f.transactions,0);assert.deepEqual(f.writes,[]);
+      assert.equal(opened,undefined);assert.equal(f.invoke(true),true);
+      assert.match(notices.at(-1),/could not clean/);
+      assert.deepEqual(errors,[['Linker: vault cleaning failed during open',failure==='open'?'TypeError':'Error']]);
+    }finally{console.error=log}
   }
   console.log('Vault cleaner controller: host selection isolation, deferred onOpen, review/apply and cancellation passed.');
 })().catch(err=>{console.error(err);process.exitCode=1});

@@ -47,7 +47,7 @@ premature infrastructure or arbitrary file-size/line-count limits.
       Cross-platform and minimum-version testing remain separate.
 - [x] Isolated Fedora functional acceptance: 29 ordinary E2E, 2 native
       clipboard and 8 manual file checks including bulk conversion.
-- [ ] Independent Cheerio selector smoke and complete local setup record.
+- [x] Independent Cheerio selector smoke and complete local setup record (PR #45; 64/64 E2E on the persistent Fedora test vault).
 - [x] Validate refactoring in real Obsidian on Fedora and repeat audit.
 - [ ] Expand OS/version coverage before claiming cross-platform compatibility.
 
@@ -133,6 +133,23 @@ the outcome for each item.
 - [ ] Expand native and minimum-version acceptance coverage. Keep the two
       resolved blocking lint rules enforced in CI; repeat Community review
       when preparing the next release.
+
+Runtime warning cleanup candidate (after PR #45):
+
+- Five timer sites now use browser window timers with numeric handles.
+  Existing new-note E2E and title-service timeout/disposal regression cases
+  must pass again, including manual popout verification.
+- Modal opening rejects with an Error in both synchronous and deferred
+  failure paths. Regression coverage checks lock release and no writes.
+- Native `createEl('template')` replaces direct element construction.
+  The detached template parses untrusted HTML inertly and returns only
+  normalized text; the `innerHTML` warning is intentionally retained until
+  an equally isolated alternative is verified. Do not attach parsed nodes.
+- The ribbon hide rule uses the native action class for specificity rather
+  than `!important`. Real Obsidian layout, startup and toggle checks are
+  required before marking this item complete.
+- Desktop, minimum-version and renewed Community review acceptance remain
+  separate; do not close #9 or mark the other findings resolved.
 
 No blanket rule suppression or raising minAppVersion just to silence review.
 Remaining warnings may be accepted with a specific technical justification,

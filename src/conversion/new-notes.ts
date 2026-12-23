@@ -7,7 +7,7 @@ import { transformText } from './transform';
 // prevents a continuously modified file from remaining a "new" note forever.
 const QUIET_MS = 750;
 const MAX_WAIT_MS = 5000;
-type Pending = { path: string; deadline: number; timer?: ReturnType<typeof setTimeout> };
+type Pending = { path: string; deadline: number; timer?: number };
 class SkipNewNote extends Error {}
 
 export class NewNoteController {
@@ -52,7 +52,7 @@ export class NewNoteController {
 
   private remove(file: TFile): void {
     const item = this.pending.get(file);
-    if (item?.timer !== undefined) clearTimeout(item.timer);
+    if (item?.timer !== undefined) window.clearTimeout(item.timer);
     this.pending.delete(file);
     this.ready.delete(file);
   }
@@ -63,9 +63,9 @@ export class NewNoteController {
   }
 
   private schedule(file: TFile, item: Pending): void {
-    if (item.timer !== undefined) clearTimeout(item.timer);
+    if (item.timer !== undefined) window.clearTimeout(item.timer);
     this.ready.delete(file);
-    item.timer = setTimeout(() => {
+    item.timer = window.setTimeout(() => {
       if (this.pending.get(file) !== item) return;
       this.ready.add(file);
       void this.drain();

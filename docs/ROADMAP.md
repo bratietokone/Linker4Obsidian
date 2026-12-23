@@ -126,8 +126,8 @@ the outcome for each item.
       document demonstrated false positives, not assumed ones.
 - [ ] Investigate supported Electron alternatives to dynamic require while
       retaining manual fallback and existing external-path protections.
-- [ ] Review intentional control-character filtering and justify retained
-      rules; do not weaken input validation to silence lint.
+- [x] Control-character filtering preserved with exhaustive BMP parity tests;
+      CI and 65/65 persistent-vault E2E accepted (PR #47).
 - [ ] Retain narrow external filesystem access and explicit vault enumeration
       with documented behavior; verify limits during further changes.
 - [ ] Expand native and minimum-version acceptance coverage. Keep the two
@@ -149,7 +149,7 @@ Runtime warning cleanup (merged PR #46):
 - Desktop, minimum-version and renewed Community review acceptance remain
   separate; do not close #9 or mark the other findings resolved.
 
-Control-character cleanup candidate:
+Control-character cleanup (merged PR #47):
 
 - URL lexical validation explicitly rejects raw ASCII C0 controls and DEL
   before calling URL; whitespace and the existing forbidden punctuation
@@ -158,7 +158,21 @@ Control-character cleanup candidate:
   same whitespace collapsing and bidi-mark removal order. Regression
   checks compare every BMP code unit and representative supplementary text
   against the former regex. No warnings suppressed and no validation
-  relaxed. Await CI and desktop acceptance before closing the checklist item.
+  relaxed. CI and 65/65 persistent-vault E2E passed.
+
+Declarative settings candidate:
+
+- The official dual-support path for minimum versions below 1.13 is used:
+  [Obsidian migration guide](https://docs.obsidian.md/plugins/guides/migrate-declarative-settings).
+  One shared set of rows supplies the original 1.8.7-compatible button-based
+  tab and the indexed native definitions on 1.13+. External files and Link
+  Cleaner are native pages, general settings remain on the root tab.
+- The same controls, validation and plugin save/lifecycle callbacks are used
+  in both renderers. Private custom rule entries are excluded from search.
+  The explicit version guard protects calls to update(). No settings-data
+  format or minimum-version change.
+- Real desktop E2E on both the installed app and explicitly pinned 1.8.7,
+  settings search and localized page navigation still require acceptance.
 
 No blanket rule suppression or raising minAppVersion just to silence review.
 Remaining warnings may be accepted with a specific technical justification,

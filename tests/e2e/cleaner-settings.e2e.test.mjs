@@ -6,6 +6,59 @@ describe('Link Cleaner in the selected Obsidian test vault', () => {
   const vault = getTestVault();
   const run = (callback, input = {}) => evalInObsidian({vaultPath:vault.path, callback, input});
 
+  it('renders general and external settings and keeps toggle side effects and persistence', async () => {
+    const result = await run(async ({app, lib:{waitUntil}}) => {
+      const plugin=app.plugins.plugins.linker;
+      const previous=JSON.parse(JSON.stringify(plugin.settings));
+      const row=name=>[...document.querySelectorAll('.setting-item')].find(el=>
+        el.querySelector('.setting-item-name')?.textContent?.trim()===name);
+      const toggle=name=>row(name)?.querySelector('.checkbox-container');
+      const nav=name=>[...document.querySelectorAll('button')].find(el=>el.textContent?.trim()===name)??row(name);
+      const assert=(value,message)=>{if(!value)throw Error(message)};
+      const saved=async(key,value)=>{
+        for(let i=0;i<60;i++){
+          if((await plugin.loadData())?.[key]===value)return;
+          await new Promise(resolve=>window.setTimeout(resolve,50));
+        }
+        throw Error('Value not saved: '+key);
+      };
+      try {
+        Object.assign(plugin.settings,{language:'en',automaticYouTube:true,pasteYouTube:true,externalEnabled:true});
+        await plugin.saveSettings();
+        app.setting.open();
+        app.setting.openTabById('linker');
+        if(!toggle('Enable YouTube embedding'))nav('General')?.click();
+        await waitUntil({message:'General settings missing',predicate:()=>!!toggle('Enable YouTube embedding')});
+        toggle('Enable YouTube embedding').click();
+        await saved('automaticYouTube',false);
+        assert(plugin.settings.pasteYouTube,'YouTube preference reset');
+        const dependent=toggle('Automatically embed on paste and typing');
+        assert(dependent,'Automatic YouTube option missing');
+        // The saved preference is retained while the master is disabled.
+        assert(dependent.classList.contains('is-enabled'),'Disabled option lost its displayed value');
+        toggle('Enable YouTube embedding').click();
+        await saved('automaticYouTube',true);
+        const external=nav('External files and folders');
+        assert(external,'External navigation missing');
+        external.click();
+        await waitUntil({message:'External settings missing',predicate:()=>!!toggle('Enable external links')});
+        toggle('Enable external links').click();
+        await saved('externalEnabled',false);
+        const format=row('Format for new external links')?.querySelector('select');
+        assert(format,'External format missing');
+        const next=format.value==='markdown'?'wiki':'markdown';
+        format.value=next;format.dispatchEvent(new Event('change',{bubbles:true}));
+        await saved('externalFormat',next);
+        return true;
+      } finally {
+        app.setting.close();
+        Object.assign(plugin.settings,previous);
+        await plugin.saveSettings();
+      }
+    });
+    expect(result).toBe(true);
+  });
+
   it('saves master and built-in switches, validates rules, and restores them on plugin reload', async () => {
     const result = await run(async ({app, lib:{waitUntil}}) => {
       let plugin = app.plugins.plugins.linker;
@@ -16,7 +69,7 @@ describe('Link Cleaner in the selected Obsidian test vault', () => {
         if (!value) throw new Error(message);
         return value;
       };
-      const label = el => el.textContent?.trim();
+      const label = el => el?.textContent?.trim();
       const button = (scope, text) => ensure([...scope.querySelectorAll('button')]
         .find(el=>label(el)===text), 'Missing button: ' + text);
       const row = (scope, text) => ensure([...scope.querySelectorAll('.setting-item')]
@@ -56,9 +109,12 @@ describe('Link Cleaner in the selected Obsidian test vault', () => {
       const open = async () => {
         app.setting.open();
         app.setting.openTabById('linker');
-        button(document,'Link Cleaner').click();
-        await waitUntil({message:'Cleaner settings not visible',
-          predicate:()=>[...document.querySelectorAll('.setting-item-name')].some(el=>label(el)==='Enable link cleaning')});
+        const visible = () => [...document.querySelectorAll('.setting-item-name')].some(el=>label(el)==='Enable link cleaning');
+        const nav=()=>[...document.querySelectorAll('button')].find(el=>label(el)==='Link Cleaner') ??
+          [...document.querySelectorAll('.setting-item')].find(el=>label(el.querySelector('.setting-item-name'))==='Link Cleaner');
+        await waitUntil({message:'Cleaner navigation missing',predicate:()=>visible()||!!nav()});
+        if (!visible()) ensure(nav(),'Cleaner navigation missing').click();
+        await waitUntil({message:'Cleaner settings not visible',predicate:visible});
       };
       try {
         plugin.settings.language = 'en';
@@ -207,12 +263,17 @@ describe('Link Cleaner in the selected Obsidian test vault', () => {
         await plugin.saveSettings();
         app.setting.open();
         app.setting.openTabById('linker');
-        const tab = button(document,section);
-        if (!tab) return false;
-        tab.click();
-        const masterFound = [...document.querySelectorAll('.setting-item')].some(el=>
+        const masterVisible = () => [...document.querySelectorAll('.setting-item')].some(el=>
           el.querySelector('.setting-item-name')?.textContent?.trim()===master &&
           Boolean(el.querySelector('.checkbox-container')));
+        if (!masterVisible()) {
+          const tab = button(document,section) ?? [...document.querySelectorAll('.setting-item')].find(el=>
+            el.querySelector('.setting-item-name')?.textContent?.trim()===section);
+          if (!tab) return false;
+          tab.click();
+        }
+        await waitUntil({message:'Localized cleaner settings missing',predicate:masterVisible});
+        const masterFound = masterVisible();
         const addButton = button(document,add);
         if (!masterFound || !addButton) return false;
         addButton.click();

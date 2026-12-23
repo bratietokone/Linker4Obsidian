@@ -279,3 +279,15 @@ vaults or personal paths should be included in reports. This is a manual
 smoke check, not OS-wide compatibility certification. All eight manual
 checks passed as reported by the maintainer at 908b62d, with no remarks.
 See the [acceptance record](../../docs/INTEGRATION_TEST_PLAN.md).
+
+
+### Settings compatibility with real Obsidian versions
+
+The permanent-vault runner accepts an optional exact app version:
+`LINKER_OBSIDIAN_VERSION=1.8.7 OBSIDIAN_E2E_VISIBLE=1 npm run test:workspace:run`.
+The harness downloads the matching app/shell when required, verifies the
+actual runtime version before smoke commands, and uses the same managed
+permanent vault with isolated settings. No version override means the installed
+app. Run separately, never concurrently. Old releases may take longer on the
+first download. The candidate must pass both the installed current version
+and 1.8.7 before minimum-version compatibility is confirmed.

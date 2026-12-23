@@ -75,6 +75,35 @@ const cases = [
   () => assert.equal(parseWebUrl('https://example.com/a b'),null),
   () => assert.equal(parseWebUrl('https://example.com/a\\b'),null),
   () => assert.equal(normalizeWebTitle(' \tTitle\r\n name \u202e '),'Title name'),
+  () => {
+    // All raw ASCII control characters must be rejected before URL
+    // normalization. C1 is kept as before; percent escapes are not decoded.
+    for (let cp=0;cp<=0x9f;cp++) {
+      const ch=String.fromCharCode(cp);
+      const raw=a+ch+'b';
+      const rejected=/[\s<>"\\|\u0000-\u001f\u007f]/u.test(raw);
+      const expected=rejected?null:new URL(raw).href;
+      assert.equal(parseWebUrl(raw)?.href??null,expected,'URL U+'+cp.toString(16));
+    }
+    for (const escape of ['%00','%09','%0A','%1F','%7F','%85','%9F'])
+      assert.equal(parseWebUrl(a+escape)?.href,a+escape);
+    for (const ch of ['\u00a0','\u1680','\u2000','\u2028','\u2029','\u202f','\u3000','\ufeff'])
+      assert.equal(parseWebUrl(a+ch+'b'),null);
+    assert.equal(parseWebUrl(a+'中文😀')?.href,new URL(a+'中文😀').href);
+  },
+  () => {
+    // Compare every BMP code unit with the previous exact normalization
+    // policy; also check supplementary characters and mixed whitespace runs.
+    const previous=value=>value.replace(/[\u0000-\u001f\u007f-\u009f\s]+/gu,' ')
+      .replace(/[\u202a-\u202e\u2066-\u2069]/g,'').trim();
+    for(let cp=0;cp<=0xffff;cp++){
+      const input=' A'+String.fromCharCode(cp)+'B ';
+      assert.equal(normalizeWebTitle(input),previous(input),'Title U+'+cp.toString(16));
+    }
+    const mixed=' \u0000\u0085\u009f\u00a0 A\u202e\t\n😀\u2066 中文 \u007f ';
+    assert.equal(normalizeWebTitle(mixed),previous(mixed));
+    assert.equal(normalizeWebTitle('\u0000\u0085\u009f'),'');
+  },
   () => assert.equal(formatWebLink(a,'Title'), '[Title]('+a+')'),
   () => assert.equal(formatWebLink(a,'[x] *y* <tag> |'), '[\\[x\\] \\*y\\* \\<tag\\> \\|]('+a+')'),
   () => assert.equal(formatWebLink('https://example.com/a(b)','Title'),'[Title](<https://example.com/a(b)>)'),

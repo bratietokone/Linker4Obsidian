@@ -15,7 +15,13 @@ export interface LabeledWebLink extends WebLinkCandidate {
 /** Lexical URL validation only. The transport must separately enforce its
  * network policy for every connection and redirect. Never fetch here. */
 export function parseWebUrl(value: string): URL | null {
-  if (!/^https?:\/\//i.test(value) || /[\s<>"\\|\u0000-\u001f\u007f]/u.test(value)) return null;
+  if (!/^https?:\/\//i.test(value) || /[\s<>"\\|]/u.test(value)) return null;
+  // Reject raw ASCII C0 controls and DEL before URL parsing can remove or
+  // encode them. Preserve the existing treatment of C1 and encoded bytes.
+  for (let i = 0; i < value.length; i++) {
+    const code = value.charCodeAt(i);
+    if (code < 32 || code === 127) return null;
+  }
   try {
     const url = new URL(value);
     return url.hostname && !url.username && !url.password &&

@@ -112,15 +112,15 @@ source of truth for individual findings. Do not close it just because 0.6.0
 passed moderation. Work in focused PRs with regression coverage and record
 the outcome for each item.
 
-- [ ] Investigate and fix window timer compatibility; cover popout windows,
-      cancellation/unload and Node test behavior.
+- [x] Window timer compatibility: window API, lifecycle and Node regression
+      tests; manual popout and new-note checks accepted (PR #46).
 - [ ] Evaluate declarative settings API / search on Obsidian 1.13+ while
       preserving the old supported minimum. Legacy display remains intentional
       until a compatible approach is validated.
 - [ ] Evaluate Obsidian createEl for the inert title-extraction template and
       safer HTML parsing alternatives. Preserve isolation and text-only output.
-- [ ] Investigate ribbon CSS specificity / supported visibility mechanisms
-      without regressing startup, layout and toggle behavior.
+- [x] Ribbon CSS specificity without !important; CI and owner visual
+      acceptance (PR #46). Repeat on minimum-version / other OS coverage.
 - [ ] Reproduce Community-only unsafe TypeScript diagnostics; examine Node
       type resolution and Electron runtime boundaries. Fix real problems;
       document demonstrated false positives, not assumed ones.
@@ -134,11 +134,10 @@ the outcome for each item.
       resolved blocking lint rules enforced in CI; repeat Community review
       when preparing the next release.
 
-Runtime warning cleanup candidate (after PR #45):
+Runtime warning cleanup (merged PR #46):
 
 - Five timer sites now use browser window timers with numeric handles.
-  Existing new-note E2E and title-service timeout/disposal regression cases
-  must pass again, including manual popout verification.
+  CI and focused owner manual checks passed, including popout and new notes.
 - Modal opening rejects with an Error in both synchronous and deferred
   failure paths. Regression coverage checks lock release and no writes.
 - Native `createEl('template')` replaces direct element construction.
@@ -146,10 +145,20 @@ Runtime warning cleanup candidate (after PR #45):
   normalized text; the `innerHTML` warning is intentionally retained until
   an equally isolated alternative is verified. Do not attach parsed nodes.
 - The ribbon hide rule uses the native action class for specificity rather
-  than `!important`. Real Obsidian layout, startup and toggle checks are
-  required before marking this item complete.
+  than `!important`. The owner reported normal desktop behavior.
 - Desktop, minimum-version and renewed Community review acceptance remain
   separate; do not close #9 or mark the other findings resolved.
+
+Control-character cleanup candidate:
+
+- URL lexical validation explicitly rejects raw ASCII C0 controls and DEL
+  before calling URL; whitespace and the existing forbidden punctuation
+  remain rejected. C1 and percent-encoded input retain prior handling.
+- Title normalization uses Unicode category Cc (C0, DEL and C1), with the
+  same whitespace collapsing and bidi-mark removal order. Regression
+  checks compare every BMP code unit and representative supplementary text
+  against the former regex. No warnings suppressed and no validation
+  relaxed. Await CI and desktop acceptance before closing the checklist item.
 
 No blanket rule suppression or raising minAppVersion just to silence review.
 Remaining warnings may be accepted with a specific technical justification,

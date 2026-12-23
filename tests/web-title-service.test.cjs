@@ -18,6 +18,20 @@ const response=(text='Title',status=200,type='text/html; charset=utf-8',size=10)
   status,headers:{'Content-Type':type},arrayBuffer:new ArrayBuffer(size),text
 });
 const deferred=()=>{let resolve,reject;const promise=new Promise((a,b)=>{resolve=a;reject=b});return {promise,resolve,reject}};
+// Mirror the browser timer's numeric handle and assert that the service
+// cancels the very handle that it obtained from window.
+const timers=new Map();let nextTimer=0;
+global.window={
+  setTimeout(callback,delay){
+    const id=++nextTimer;
+    timers.set(id,setTimeout(callback,delay));
+    return id;
+  },
+  clearTimeout(id){
+    assert.ok(timers.has(id),'Unknown browser timer');
+    clearTimeout(timers.get(id));timers.delete(id);
+  }
+};
 const cases=[
   async()=>assert.equal(titleRequestUrl(A+'#section'),A),
   async()=>assert.equal(titleRequestUrl('HTTPS://EXAMPLE.COM:443/a'),A),
@@ -74,19 +88,20 @@ const cases=[
       querySelector:()=>title===null?null:{textContent:title},
       querySelectorAll:()=>metas.map(attrs=>({getAttribute:key=>attrs[key]??null}))
     }});
-    const previous=global.document;
+    const previous=global.createEl;
     try{
-      global.document={createElement:tag=>{assert.equal(tag,'template');return mock('  Page\n Title ',[{property:'og:title',content:'OG'}])}};
+      global.createEl=tag=>{assert.equal(tag,'template');return mock('  Page\n Title ',[{property:'og:title',content:'OG'}])};
       assert.equal(extractWebTitle('<title>fixture</title>'),'Page Title');assert.equal(input,'<title>fixture</title>');
-      global.document={createElement:()=>mock(' ',[{name:'twitter:title',content:'Twitter'},{property:'OG:TITLE',content:' Open   Graph '}])};
+      global.createEl=()=>mock(' ',[{name:'twitter:title',content:'Twitter'},{property:'OG:TITLE',content:' Open   Graph '}]);
       assert.equal(extractWebTitle('fixture'),'Open Graph');
-      global.document={createElement:()=>mock(null,[{name:'og:title',content:' '},{name:'twitter:title',content:'Twitter'}])};
+      global.createEl=()=>mock(null,[{name:'og:title',content:' '},{name:'twitter:title',content:'Twitter'}]);
       assert.equal(extractWebTitle('fixture'),'Twitter');
-      global.document={createElement:()=>mock(null,[])};
+      global.createEl=()=>mock(null,[]);
       assert.equal(extractWebTitle('fixture'),null);
-    }finally{if(previous===undefined)delete global.document;else global.document=previous}
+    }finally{if(previous===undefined)delete global.createEl;else global.createEl=previous}
   }
 ];
 (async()=>{for(const [i,test] of cases.entries()){try{await test()}catch(error){console.error('Title service case '+(i+1)+' failed');throw error}}
+  assert.equal(timers.size,0,'Browser timers leaked');
   console.log('Title request policy, service and extraction: '+cases.length+' cases passed.')
 })().catch(error=>{console.error(error);process.exitCode=1});

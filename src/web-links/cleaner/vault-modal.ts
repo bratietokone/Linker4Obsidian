@@ -9,6 +9,11 @@ import { addCleanerCheckbox, cleanerCard, cleanerLayout, cleanerNotePath, render
 const NOTES_PER_PAGE = 20;
 const LINKS_PER_PAGE = 50;
 
+function scanOpenError(error: unknown): Error {
+  // Preserve genuine Errors; don't propagate an arbitrary thrown value.
+  return error instanceof Error ? error : new Error('Vault cleaning preview failed to open');
+}
+
 /** Review the entire vault without rendering all links at once. The initial
  * selection is deliberately empty for the wider, non-global-undo operation. */
 export class CleanerVaultModal extends Modal {
@@ -18,7 +23,7 @@ export class CleanerVaultModal extends Modal {
   private finishReport?: () => void;
   private progressEl?: HTMLElement;
   private scanOpened?: (ready: boolean) => void;
-  private scanOpeningFailed?: (error: unknown) => void;
+  private scanOpeningFailed?: (error: Error) => void;
   private selectedLinksByNote = new Map<number, Set<number>>();
   private notePage = 0;
   private noteScroll = 0;
@@ -41,7 +46,7 @@ export class CleanerVaultModal extends Modal {
       catch (error) {
         this.scanOpened = undefined;
         this.scanOpeningFailed = undefined;
-        reject(error);
+        reject(scanOpenError(error));
       }
     });
   }
@@ -55,7 +60,7 @@ export class CleanerVaultModal extends Modal {
       new Setting(footer).addButton(btn => btn.setButtonText(this.translateCleaner('cancel')).onClick(() => this.close()));
       this.scanOpened?.(true);
     } catch (error) {
-      this.scanOpeningFailed?.(error);
+      this.scanOpeningFailed?.(scanOpenError(error));
     } finally {
       this.scanOpened = undefined;
       this.scanOpeningFailed = undefined;

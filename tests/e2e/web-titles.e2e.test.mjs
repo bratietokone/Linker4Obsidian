@@ -3,6 +3,25 @@ import { evalInObsidian, getTestVault } from './test-vault.mjs';
 
 describe('Linker: web titles on paste (synthetic HTML, no network)',()=>{
   const vault=getTestVault();
+  it('extracts text from detached HTML without inserting source markup',async()=>{
+    const result=await evalInObsidian({vaultPath:vault.path,callback:async({app})=>{
+      const service=app.plugins.plugins.linker.webTitleService;
+      const marker='linker-inert-template-fixture';
+      const html='<title> A &amp; B </title><div id="'+marker+'">never render</div>'+
+        '<script>document.body.setAttribute("data-linker-inert-fixture","executed")</script>'+
+        `<img src="data:," onerror="document.body.setAttribute('data-linker-inert-fixture','executed')">`;
+      try {
+        const title=service.extract(html);
+        await new Promise(resolve=>window.setTimeout(resolve,100));
+        return {title,inserted:document.getElementById(marker)!==null,
+          executed:document.body.hasAttribute('data-linker-inert-fixture')};
+      } finally {
+        document.body.removeAttribute('data-linker-inert-fixture');
+        document.getElementById(marker)?.remove();
+      }
+    }});
+    expect(result).toEqual({title:'A & B',inserted:false,executed:false});
+  });
   it('uses the real HTML parser and preserves edits while titles arrive',async()=>{
     const result=await evalInObsidian({vaultPath:vault.path,callback:async({app, fixturePrefix,obsidianModule,lib:{waitUntil}})=>{
       const plugin=app.plugins.plugins.linker;

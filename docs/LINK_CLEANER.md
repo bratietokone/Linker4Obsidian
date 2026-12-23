@@ -62,8 +62,23 @@ proposals and validate the selected batch. Apply destination-only edits in
 a single undoable editor transaction, without title/YouTube conversion.
 The same batch planner backs paste cleanup and future vault previews.
 
+## Whole-vault preview
+**Preview and clean links in entire vault** is explicit and requires the
+master switch. Scan Markdown notes locally; show grouped proposals by path
+with search, note selection and individual URL diffs. The initial selection
+is empty. Apply only selected links. No URL fetches, no automatic changes,
+and no edits to attachments, frontmatter, code or protected URLs. Ambiguous
+split editors and read errors are reported. Store a fingerprint and proposed
+changes per eligible note, not a copy of the complete vault. At apply,
+recheck rule configuration, file identity, editor context and content hash;
+recompute and validate the selected edits. Use one editor transaction for an
+open source note and atomic Vault.process for a closed or Reading View note.
+Skip stale or failed files; report their paths, successful file/link counts
+and remaining notes. Stop requests take effect between notes; there is no
+cross-vault rollback or global Undo. Backup warning and explicit selection
+are mandatory. Cancellation before Apply writes nothing.
+
 ## Later stages
-- Whole-vault preview; no implicit network or bulk writes.
 - Import processing only if separately enabled and tested.
 - Desktop regression tests and Community review before release.
 

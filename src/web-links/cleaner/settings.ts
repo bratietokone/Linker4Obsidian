@@ -54,3 +54,8 @@ export function normalizeCleanerSettings(value: unknown): CleanerSettings {
     disabledBuiltinIds: list(own(saved, 'disabledBuiltinIds'), s => BUILTIN_RULES.some(r => r.id === s)),
     excludedDomains: list(own(saved, 'excludedDomains'), validDomain), customRules };
 }
+
+/** Only rule configuration affects an explicit cleaning preview. */
+export function cleaningRuleKey(settings: CleanerSettings): string {
+  return JSON.stringify([settings.enabled, settings.disabledBuiltinIds, settings.excludedDomains, settings.customRules]);
+}

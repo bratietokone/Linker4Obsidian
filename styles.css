@@ -44,11 +44,396 @@
   display: none;
 }
 
-.linker-cleaner-batch-list {
-  max-height: 45vh;
-  overflow-y: auto;
+/* Shared native-themed preview. Only the list scrolls. */
+.modal.linker-cleaner-modal {
+  width: min(840px, 94vw);
+  max-width: 94vw;
+  max-height: 92vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
 
-.linker-cleaner-batch-list .setting-item-info {
+.linker-cleaner-modal .linker-cleaner-layout {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.linker-cleaner-modal .linker-cleaner-header,
+.linker-cleaner-modal .linker-cleaner-footer {
+  flex: 0 0 auto;
+}
+
+.linker-cleaner-title {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-2);
+  margin-bottom: var(--size-4-2);
+}
+
+.modal.linker-cleaner-modal .linker-cleaner-title h2 {
+  margin: 0;
+  line-height: var(--line-height-tight, 1.3);
+  align-self: center;
   min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.linker-cleaner-modal .linker-cleaner-header p {
+  margin: var(--size-4-2) 0;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+
+.linker-cleaner-modal .linker-cleaner-batch-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none;
+  overflow-y: auto;
+  padding: var(--size-4-3, 12px) var(--size-4-2, 8px) var(--size-4-3, 12px) 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-2);
+  border-top: 1px solid var(--background-modifier-border);
+}
+
+.linker-cleaner-modal .linker-cleaner-batch-list > * {
+  flex-shrink: 0;
+}
+
+.linker-cleaner-modal .linker-cleaner-footer {
+  border-top: 1px solid var(--background-modifier-border);
+  padding-top: var(--size-4-2);
+}
+
+.modal.linker-cleaner-modal .linker-cleaner-layout .linker-cleaner-header .setting-item,
+.modal.linker-cleaner-modal .linker-cleaner-layout .linker-cleaner-footer .setting-item {
+  padding: var(--size-4-1) 0;
+  border: 0;
+  margin: 0;
+  flex-wrap: wrap;
+  gap: var(--size-4-2);
+}
+
+.linker-cleaner-modal .linker-cleaner-header .setting-item-control,
+.linker-cleaner-modal .linker-cleaner-footer .setting-item-control {
+  flex-wrap: wrap;
+}
+
+.linker-cleaner-modal .linker-cleaner-footer > .setting-item:last-child .setting-item-info,
+.linker-cleaner-modal .linker-cleaner-header .setting-item-info:empty,
+.linker-cleaner-modal .linker-cleaner-back .setting-item-info,
+.linker-cleaner-modal .linker-cleaner-search-toolbar .setting-item-info,
+.linker-cleaner-modal .linker-cleaner-toolbar .setting-item-info {
+  display: none;
+}
+
+.linker-cleaner-modal .linker-cleaner-footer > .setting-item:last-child .setting-item-control {
+  flex: 1 1 100%;
+  justify-content: flex-end;
+  padding: 0;
+}
+
+.modal.linker-cleaner-modal .linker-cleaner-layout .linker-cleaner-title .linker-cleaner-back {
+  align-self: center;
+  align-items: center;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+
+.linker-cleaner-modal .linker-cleaner-back .setting-item-control {
+  padding: 0;
+  gap: 0;
+}
+
+.linker-cleaner-modal .linker-cleaner-back button {
+  padding: var(--size-4-1);
+  min-width: var(--size-4-8);
+}
+
+.linker-cleaner-modal .setting-item[hidden] {
+  display: none;
+}
+
+.linker-cleaner-counters,
+.linker-cleaner-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--size-4-2);
+  font-size: var(--font-ui-small);
+}
+
+.linker-cleaner-counters {
+  justify-content: flex-start;
+  column-gap: var(--size-4-4, 16px);
+  padding: var(--size-4-2) 0;
+  color: var(--text-normal);
+  font-variant-numeric: tabular-nums;
+}
+
+.linker-cleaner-modal .linker-cleaner-toolbar .linker-cleaner-summary {
+  margin: 0;
+  color: var(--text-normal);
+  font-variant-numeric: tabular-nums;
+}
+
+.linker-cleaner-modal .linker-cleaner-selection-header {
+  padding-bottom: var(--size-4-2, 8px);
+}
+
+.linker-cleaner-modal .linker-cleaner-search-toolbar .setting-item-control {
+  flex: 1 1 100%;
+  width: 100%;
+  padding: 0;
+}
+
+.linker-cleaner-modal .linker-cleaner-search-toolbar input[type="text"] {
+  flex: 1 1 12em;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.linker-cleaner-note-identity {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  margin-bottom: var(--size-4-2);
+}
+
+.linker-cleaner-note-folder {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  overflow-wrap: anywhere;
+}
+
+.linker-cleaner-modal input.linker-cleaner-checkbox {
+  flex-shrink: 0;
+  margin: 0;
+  align-self: start;
+  justify-self: start;
+}
+
+/* The native theme handles normal checkbox states. Some themes do not
+ * draw a mixed-state marker, so supply just that state using their colors. */
+.modal.linker-cleaner-modal input.linker-cleaner-checkbox:indeterminate {
+  position: relative;
+  background-color: var(--checkbox-color, var(--interactive-accent));
+  border-color: var(--checkbox-color, var(--interactive-accent));
+}
+
+.modal.linker-cleaner-modal input.linker-cleaner-checkbox:indeterminate:hover {
+  background-color: var(--checkbox-color-hover, var(--checkbox-color, var(--interactive-accent)));
+  border-color: var(--checkbox-color-hover, var(--checkbox-color, var(--interactive-accent)));
+}
+
+.modal.linker-cleaner-modal input.linker-cleaner-checkbox:indeterminate::after {
+  content: "";
+  display: block;
+  position: absolute;
+  inset: 50% auto auto 50%;
+  width: 60%;
+  height: 2px;
+  transform: translate(-50%, -50%);
+  mask: none;
+  clip-path: none;
+  border: 0;
+  border-radius: 1px;
+  background-color: var(--checkbox-marker-color, var(--text-on-accent));
+}
+
+/* The wrapper owns card spacing independently of theme Setting resets. */
+.linker-cleaner-modal .linker-cleaner-card {
+  box-sizing: border-box;
+  min-width: 0;
+  padding: var(--size-4-2, 8px) var(--size-4-3, 12px);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m, 8px);
+}
+
+.modal.linker-cleaner-modal .linker-cleaner-layout .linker-cleaner-card > .setting-item {
+  display: grid;
+  align-items: start;
+  gap: var(--size-4-2, 8px);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.linker-cleaner-modal .linker-cleaner-note-row {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+
+.linker-cleaner-modal .linker-cleaner-note-row .setting-item-info {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  overflow-wrap: anywhere;
+}
+
+.linker-cleaner-modal .linker-cleaner-note-row .setting-item-name {
+  font-weight: var(--font-medium);
+}
+
+.linker-cleaner-modal .linker-cleaner-note-row .linker-cleaner-note-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--size-4-2, 8px);
+  row-gap: 0;
+  overflow-wrap: anywhere;
+}
+
+.linker-cleaner-modal .linker-cleaner-note-row .linker-cleaner-note-meta > span {
+  min-width: 0;
+}
+
+.linker-cleaner-modal .linker-cleaner-note-row .setting-item-control {
+  align-self: center;
+  padding: 0;
+  margin: 0;
+}
+
+.linker-cleaner-modal .linker-cleaner-link-row {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+.linker-cleaner-modal .linker-cleaner-link-row > .linker-cleaner-checkbox {
+  grid-column: 1;
+  grid-row: 1;
+}
+
+.linker-cleaner-modal .linker-cleaner-link-row .setting-item-info {
+  display: contents;
+}
+
+.linker-cleaner-modal .linker-cleaner-link-row .setting-item-name {
+  grid-column: 2;
+  grid-row: 1;
+  font-weight: var(--font-semibold);
+}
+
+.linker-cleaner-modal .linker-cleaner-link-row .setting-item-name label {
+  cursor: pointer;
+}
+
+.linker-cleaner-modal .linker-cleaner-link-row .setting-item-description {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  min-width: 0;
+  width: 100%;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.linker-cleaner-modal .linker-cleaner-link-row .setting-item-control {
+  display: none;
+}
+
+.linker-cleaner-comparison {
+  overflow: hidden;
+  width: 100%;
+  box-sizing: border-box;
+  background: var(--background-secondary);
+  border-radius: var(--radius-s);
+}
+
+.linker-cleaner-url-block {
+  padding: var(--size-4-1, 4px) var(--size-4-2, 8px);
+  color: var(--text-normal);
+  min-width: 0;
+}
+
+.linker-cleaner-url-block + .linker-cleaner-url-block {
+  border-top: 1px solid var(--background-modifier-border);
+}
+
+.linker-cleaner-url-label {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  margin-bottom: var(--size-2-1, 2px);
+}
+
+.linker-cleaner-comparison .linker-cleaner-preview-url {
+  font-family: var(--font-monospace);
+  font-size: var(--font-ui-small);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* Keep removed text readable in either theme. Strike-through and a subtle
+ * tint communicate deletion without relying on red/green text alone. */
+.linker-cleaner-before del {
+  color: var(--text-normal);
+  text-decoration: line-through;
+  text-decoration-color: var(--text-error);
+  background: color-mix(in srgb, var(--text-error) 12%, transparent);
+  border-radius: 2px;
+}
+
+.linker-cleaner-after .linker-cleaner-preview-url {
+  color: var(--text-success, var(--text-normal));
+}
+
+.linker-cleaner-removed {
+  margin-top: var(--size-4-1, 4px);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--size-4-1);
+}
+
+.linker-cleaner-parameter {
+  color: var(--text-normal);
+  background: var(--background-modifier-hover);
+  border-radius: var(--radius-s);
+  padding: 0 var(--size-4-1);
+  overflow-wrap: anywhere;
+}
+
+.linker-cleaner-modal button.mod-cta:disabled {
+  background: var(--interactive-normal);
+  color: var(--text-muted);
+  box-shadow: none;
+}
+
+.linker-cleaner-confirm-warning {
+  margin: 0;
+  padding: var(--size-4-3);
+  color: var(--text-normal);
+  border-inline-start: 3px solid var(--text-warning);
+  background: var(--background-secondary);
+  border-radius: var(--radius-s);
+  overflow-wrap: anywhere;
+}
+
+.linker-cleaner-metric {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--size-4-2);
+  padding: var(--size-4-2) var(--size-4-3);
+  border-radius: var(--radius-s);
+  background: var(--background-secondary);
+}
+
+.linker-cleaner-metric strong {
+  font-size: var(--font-ui-large);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 480px) {
+  .linker-cleaner-modal .linker-cleaner-note-row {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .linker-cleaner-modal .linker-cleaner-note-row .setting-item-control {
+    grid-column: 2;
+    justify-content: flex-start;
+  }
 }

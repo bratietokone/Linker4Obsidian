@@ -27,6 +27,10 @@ without changing link rules, UI, persisted settings or command behavior.
 | web-links/cleaner/paste-plan.ts | Complete-paste range adapter for the shared batch planner |
 | web-links/cleaner/current.ts | Source-note preview, shared conversion lock and stale-plan validation |
 | web-links/cleaner/current-modal.ts | Paginated selectable URL diffs, cancellation and explicit apply |
+| web-links/cleaner/preview-row.ts | Shared exact before/after URL row rendering |
+| web-links/cleaner/vault-operation.ts | Offline vault scan, per-note fingerprints, selected editor edits and atomic disk writes |
+| web-links/cleaner/vault-modal.ts | Searchable note groups, individual link selection, progress, stop and results |
+| web-links/cleaner/vault.ts | Vault command, shared preview lock and lifecycle |
 | web-links/cleaner/paste-filter.ts | Opt-in CodeMirror transaction filter before title and embed processing |
 | external-links/ | Local path validation and filesystem opening |
 | external-links/reading-view.ts | Per-window Reading View click delegation and cleanup |

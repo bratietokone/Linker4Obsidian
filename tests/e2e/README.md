@@ -4,7 +4,7 @@ These are **real Obsidian** smoke tests, not Obsidian API mocks.
 They cover Linker activation, native settings, Wiki-link conversion,
 automatic/manual YouTube behavior, external-link dialogs and Reading View,
 trusted keyboard input, plugin lifecycle, controlled paste-event fixtures,
-Link Cleaner settings, opt-in paste cleanup (history, title/YouTube ordering), selectable current-note cleanup (cancel, stale rules/content, pagination, undo/redo), and explicit single-link cleanup (command/menu, undo/redo,
+Link Cleaner settings, opt-in paste cleanup (history, title/YouTube ordering), selectable current-note cleanup (cancel, stale rules/content, pagination, undo/redo), whole-vault cleanup (managed selection, stale notes/rules, stop, open and closed notes), and explicit single-link cleanup (command/menu, undo/redo,
 exclusions, stale targets and automation independence).
 
 ## Permanent VM test workspace

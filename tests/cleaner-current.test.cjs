@@ -6,13 +6,21 @@ const {buildSync}=esbuild;
 const notices=[];
 let opened;
 class Element {
-  constructor(text=''){this.text=text;this.children=[];this.settings=[]}
+  constructor(text='',cls=''){this.text=text;this.cls=cls;this.children=[];this.settings=[];this.scrollTop=0}
   empty(){this.children=[];this.settings=[]}
-  createEl(_tag,opts={}){const e=new Element(opts.text);this.children.push(e);return e}
+  createEl(_tag,opts={}){const e=new Element(opts.text,opts.cls);e.attrs=opts.attr;this.children.push(e);return e}
   createDiv(opts){return this.createEl('div',opts)}
+  createSpan(opts){return this.createEl('span',opts)}
+  addClass(cls){this.cls+=' '+cls}
+  setAttribute(name,value){(this.attrs??={})[name]=value}
+  prepend(el){this.children.unshift(el)}
   setText(text){this.text=text}
 }
 class Control {
+  constructor(){this.buttonEl=new Element();this.inputEl=new Element()}
+  setIcon(icon){this.icon=icon;return this}
+  setTooltip(text){this.tooltip=text;return this}
+  setPlaceholder(text){this.placeholder=text;return this}
   setButtonText(text){this.text=text;return this}
   setValue(value){this.value=value;return this}
   setDisabled(value){this.disabled=value;return this}
@@ -22,13 +30,15 @@ class Control {
   click(){if(!this.disabled)this.callback()}
 }
 class Setting {
-  constructor(el){el.settings.push(this);this.descEl=new Element();this.controls=[]}
-  setName(name){this.name=name;return this}
+  constructor(el){el.settings.push(this);this.settingEl=new Element();this.nameEl=new Element();this.descEl=new Element();this.controls=[];
+    this.controlEl={createEl:()=>{const control=new Control();this.controls.push(control);
+      control.addEventListener=(_event,fn)=>{control.change=value=>{control.checked=value;control.indeterminate=false;fn()}};return control}}}
+  setName(name){this.name=name;this.nameEl.setText(name);return this}
   addButton(fn){const control=new Control();this.controls.push(control);fn(control);return this}
   addToggle(fn){return this.addButton(fn)}
 }
 class Modal {
-  constructor(){this.contentEl=new Element()}
+  constructor(){this.contentEl=new Element();this.modalEl=new Element()}
   open(){opened=this;this.onOpen()}
   close(){if(opened===this){opened=undefined;this.onClose()}}
 }
@@ -46,6 +56,22 @@ function load(entry){
   return mod.exports;
 }
 const {planCleaningBatch,selectCleaningBatch,validCleaningBatch}=load('src/web-links/cleaner/batch-plan.ts');
+const {previewSegments}=load('src/web-links/cleaner/preview-row.ts');
+for(const [before,after] of [
+  ['https://example.com/a?utm_a=x&id=42#part','https://example.com/a?id=42#part'],
+  ['https://example.com/a?id=42&utm_a=x#part','https://example.com/a?id=42#part'],
+  ['https://example.com/a?utm_a=x&utm_b=y&id=42&utm_c=z&q=a%20b#part','https://example.com/a?id=42&q=a%20b#part'],
+  ['https://example.com/a?utm_a=x&utm_a=y#part','https://example.com/a#part'],
+  ['https://example.com/a?id=1&id=1&%75tm_a=x&q=a+b','https://example.com/a?id=1&id=1&q=a+b'],
+  ['https://example.com/a?utm_a=x&id=42&utm_a=x','https://example.com/a?id=42']
+]){
+  const segments=previewSegments(before,after);
+  assert.equal(segments.map(s=>s.text).join(''),before);
+  assert.equal(segments.filter(s=>!s.removed).map(s=>s.text).join(''),after);
+  assert.ok(segments.some(s=>s.removed),'Removed fields not highlighted');
+}
+assert.deepEqual(previewSegments('https://example.com/a?id=1','https://example.com/b?id=1'),
+  [{text:'https://example.com/a?id=1',removed:false}]);
 const {CurrentCleanerController}=load('src/web-links/cleaner/current.ts');
 const A='https://example.com/a?id=42&utm_source=x#part', AC='https://example.com/a?id=42#part';
 const B='https://example.org/b?fbclid=x&x=2', BC='https://example.org/b?x=2';
@@ -85,8 +111,9 @@ function fixture(initial=raw){
   const controller=new CurrentCleanerController(app,()=>settings,conversion);
   controller.register({addCommand:c=>{commands[c.id]=c}});
   const invoke=(checking=false)=>commands['clean-current-note'].editorCheckCallback(checking,editor,view);
-  const control=label=>opened.contentEl.settings.flatMap(row=>row.controls).find(c=>c.text===label);
-  const rows=()=>opened.contentEl.children.find(el=>el.settings.length)?.settings??[];
+  const allSettings=el=>[...el.settings,...el.children.flatMap(allSettings)];
+  const control=label=>allSettings(opened.contentEl).flatMap(row=>row.controls).find(c=>c.text===label||c.buttonEl.attrs?.['aria-label']===label);
+  const rows=()=>allSettings(opened.contentEl.children.find(el=>el.cls==='linker-cleaner-batch-list'));
   const close=()=>opened?.close();
   notices.length=0;
   return {settings,file,view,editor,leaves,controller,invoke,control,rows,close,
@@ -97,11 +124,17 @@ const tests=[
   ()=>{const f=fixture();assert.equal(f.invoke(true),true);assert.equal(opened,undefined);assert.equal(f.invoke(),true);
     assert.equal(f.isBusy,true);assert.equal(f.invoke(true),false);assert.equal(f.text,raw);
     assert.equal(f.rows().length,2);assert.equal(f.rows()[0].name,'Line 1');assert.equal(f.rows()[1].name,'Line 2');
-    f.rows()[0].controls[0].change(false);f.control('Apply').click();
+    assert.equal(f.control('Select all').disabled,true);
+    assert.equal(f.rows()[0].nameEl.children[0].attrs.for,f.rows()[0].controls[0].id);
+    assert.notEqual(f.rows()[0].controls[0].id,f.rows()[1].controls[0].id);
+    f.rows()[0].controls[0].change(false);assert.equal(f.control('Select all').disabled,false);
+    f.control('Apply').click();
     assert.equal(f.text,raw.replace(labeled,labeledClean));assert.equal(f.writes,1);assert.equal(f.isBusy,false);
     assert.match(notices.at(-1),/cleaned 1 links/);},
   ()=>{const f=fixture();f.invoke();f.control('Deselect all').click();assert.equal(f.control('Apply').disabled,true);
+    assert.equal(f.control('Deselect all').disabled,true);assert.equal(f.control('Select all').disabled,false);
     f.control('Select all').click();assert.equal(f.control('Apply').disabled,false);
+    assert.equal(f.control('Select all').disabled,true);assert.equal(f.control('Deselect all').disabled,false);
     f.control('Cancel').click();assert.equal(f.text,raw);assert.equal(f.writes,0);assert.equal(f.isBusy,false);},
   ()=>{const f=fixture();f.invoke();f.close();assert.equal(f.writes,0);assert.equal(f.isBusy,false);},
   ()=>{const f=fixture();f.settings.cleaner.enabled=false;assert.equal(f.invoke(true),false);assert.equal(f.invoke(),false);assert.equal(f.writes,0);},

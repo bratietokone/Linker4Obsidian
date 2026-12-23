@@ -13,7 +13,7 @@ checkout of the branch to test, with Node.js 22 and a graphical session:
     OBSIDIAN_E2E_VISIBLE=1 npm run test:workspace:run
 
 This runs validation, type checking, lint, build, fast tests, E2E structural
-checks, and **all 14 desktop suites (59 cases at the time of writing)** in
+checks, and **all 15 desktop suites (64 cases at the time of writing)** in
 one Obsidian instance against **~/Linker-Test/Linker-Test**. The workspace
 runner uses a custom Vitest global setup; it does not create another vault.
 With OBSIDIAN_E2E_VISIBLE=1, the entire desktop run is visible.
@@ -70,6 +70,30 @@ selected destinations change, labels and protected links remain intact, and
 Undo/Redo restores the entire batch in one step. With the master off the
 command must be unavailable. No title requests or YouTube embedding should
 be triggered by applying the preview.
+
+For whole-vault cleaning, run **Preview and clean links in entire vault**
+in this synthetic vault only. Verify nothing is selected initially; search by
+path, review individual URLs, check that only removed fields are struck
+through, and select a subset across notes. Confirm selection or return to
+the list via the back arrow without modifying files; Cancel discards that note's
+draft. Check that the basename and folder are separate, selection checkboxes
+are first, comparison blocks have equal widths, and Cancel is rightmost.
+Verify the cleaned URL uses the theme success color and the original URL
+retains its deletion marks in both light and dark themes. Clicking a line
+label must toggle only that link. Select-all and deselect-all buttons must
+disable at full and empty selection respectively, including when a search
+hides some notes. Verify the compact note details wrap at a narrow width,
+a partially selected note is marked as mixed, and search and scroll
+position are preserved. The global confirmation must show selected
+note/link counts and the backup/Undo warning. Returning from confirmation
+or closing it must not write any files. Check that the header and footer
+stay visible while only the list scrolls, including in a smaller window.
+Reopen, confirm and apply selected changes to a closed note and an open source note;
+verify skipped/protected links, the per-note result, and unchanged unselected
+notes. Undo in the open editor restores that note only (there is no global
+Undo for closed notes). Run again and change a selected note after preview;
+it must be skipped and reported. Stop applies between notes; already saved
+changes remain.
 
 ## Layout
 

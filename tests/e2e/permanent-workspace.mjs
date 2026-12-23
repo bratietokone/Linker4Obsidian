@@ -24,20 +24,25 @@ export async function setup(project) {
   const saved = fs.existsSync(savedPath) ? JSON.parse(fs.readFileSync(savedPath, 'utf8')) : null;
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(config, 'community-plugins.json'), 'utf8')), ['linker']);
 
+  const requestedVersion = process.env.LINKER_OBSIDIAN_VERSION;
+  if (requestedVersion) assert.match(requestedVersion, /^\d+\.\d+\.\d+$/);
   transport = await createTransportFromOptions({
     type: 'obsidian-cdp',
     configDirectory,
     isObsidianAppVisible: process.env.OBSIDIAN_E2E_VISIBLE === '1',
-    shouldSweepLeftovers: false
+    shouldSweepLeftovers: false,
+    ...(requestedVersion ? { obsidianVersion: requestedVersion } : {})
   });
   try {
     await transport.registerVault(vaultPath);
     const result = await evalInObsidian({
       transport, vaultPath,
-      input: {smoke:{vaultPath, configDirectory, notePath, saved,
+      input: {smoke:{vaultPath, configDirectory, notePath, saved, requestedVersion,
         original:fixture.permanentSmokeOriginal, expected:fixture.permanentSmokeExpected}},
       callback: async ({app, obsidianModule, lib:{waitUntil}, smoke:input}) => {
         // Fail before invoking any plugin command if the actual target differs.
+        if (input.requestedVersion && obsidianModule.apiVersion !== input.requestedVersion)
+          throw new Error('Wrong requested Obsidian version: ' + obsidianModule.apiVersion);
         if (app.vault.adapter.getBasePath() !== input.vaultPath ||
             app.vault.configDir !== input.configDirectory) throw new Error('Wrong smoke-test vault/configuration');
         if (!app.plugins.plugins.linker) await app.plugins.enablePlugin('linker');

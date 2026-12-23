@@ -9,6 +9,7 @@ const commands = {};
 let uiLanguage = 'ru';
 let storedData = null;
 let settingTab;
+let modernSettingsApi = false;
 let updateCallback;
 let ribbonRegistrations = 0;
 let lastRibbon;
@@ -47,6 +48,7 @@ class MockPlugin {
 }
 class MockMarkdownView {}
 class MockSettingTab {
+  update() { this.updatedDefinitions = this.getSettingDefinitions(); }
   constructor() {
     this.containerEl = {
       empty() { renderedSettings.length = 0; },
@@ -61,7 +63,7 @@ class MockCM {
 const orig = Module._load;
 Module._load = function(request, parent, main) {
   if (request === 'obsidian') return { Plugin: MockPlugin, MarkdownView: MockMarkdownView, PluginSettingTab: MockSettingTab, editorInfoField: mockEditorInfoField,
-    Modal: class {}, Notice: class {}, Setting: MockSetting, App: class {}, Editor: class {}, TFile: class {}, getLanguage: () => uiLanguage };
+    Modal: class {}, Notice: class {}, Setting: MockSetting, App: class {}, Editor: class {}, TFile: class {}, getLanguage: () => uiLanguage, requireApiVersion: version => modernSettingsApi && version === '1.13.0' };
   if (request === '@codemirror/view') return { EditorView: MockCM, ViewPlugin: {fromClass: () => ({external: true})}, WidgetType: class {}, Decoration: {none: [], replace: () => ({range:()=>({})}), set:()=>[]} };
   return orig.call(this, request, parent, main);
 };
@@ -132,6 +134,45 @@ const app = {
   await youtubeMaster.change(true);
   assert.equal(plugin.settings.automaticYouTube, true);
   assert.equal(youtubeAuto.disabled, false);
+
+  // Every section is available to the native settings index, whether open
+  // or not. The same row callback as the legacy UI saves and applies changes.
+  modernSettingsApi = true;
+  const listDefinitions = items => items.flatMap(item => item.items ? [item, ...listDefinitions(item.items)] : [item]);
+  const all = listDefinitions(settingTab.getSettingDefinitions());
+  assert.equal(all.filter(item=>item.type==='page').length,2);
+  assert.ok(all.some(item=>item.name==='Внешние файлы и папки' && item.type==='page'));
+  const keys=['automaticWiki','processNewNotes','showConversionRibbon','automaticWebTitles','currentNoteWebTitles',
+    'webTitleContextMenu','automaticYouTube','pasteYouTube','externalEnabled','externalFormat','externalOpenMode',
+    'cleanerEnabled','cleanerAutoPaste','cleanerExcluded','cleanerAdd','alwaysEmbed','alwaysLink'];
+  const {tr} = require('../main.js').__test;
+  for(const key of keys){
+    const definition=all.find(item=>item.name===tr(plugin.settings,key));
+    assert.ok(definition?.render && definition.searchable!==false,'Missing indexed control: '+key);
+  }
+  const masterRow = all.find(item=>item.name===tr(plugin.settings,'automaticYouTube'));
+  const dependentRow = all.find(item=>item.name===tr(plugin.settings,'pasteYouTube'));
+  const renderControl = definition=>{const setting=new MockSetting();definition.render(setting);return setting.control;};
+  const master=renderControl(masterRow),dependent=renderControl(dependentRow);
+  await master.change(false);
+  assert.equal(dependent.disabled,true);
+  assert.equal(plugin.settings.pasteYouTube,true);
+  await master.change(true);
+  assert.equal(dependent.disabled,false);
+  const titleSwitch=renderControl(all.find(item=>item.name===tr(plugin.settings,'automaticWebTitles')));
+  const previousTitle=plugin.settings.automaticWebTitles;
+  await titleSwitch.change(!previousTitle);
+  assert.equal(storedData.automaticWebTitles,!previousTitle);
+  await titleSwitch.change(previousTitle);
+  const languageControl=renderControl(all.find(item=>item.name===tr(plugin.settings,'language')));
+  const previousLanguage=plugin.settings.language;
+  await languageControl.change('en');
+  assert.equal(storedData.language,'en');
+  assert.ok(settingTab.updatedDefinitions.some(item=>item.name==='External files and folders'));
+  await languageControl.change(previousLanguage);
+  assert.equal(storedData.language,previousLanguage);
+  modernSettingsApi = false;
+  console.log('Native settings definitions, legacy parity and side effects passed.');
 
   // Simulate picking a file from Obsidian's [[autocomplete]]. In this case
   // autocomplete inserts only the filename; the closing ]] already exists.

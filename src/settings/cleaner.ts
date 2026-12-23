@@ -1,12 +1,10 @@
-import { App, Modal, Setting, type ButtonComponent, type ToggleComponent } from 'obsidian';
+import { App, Modal, Setting, type ButtonComponent } from 'obsidian';
 import { cleanWebUrl } from '../web-links/cleaner/clean';
 import { BUILTIN_RULES, matchesParameter, type CleanerRule } from '../web-links/cleaner/rules';
 import type { CleanerSettings } from '../web-links/cleaner/settings';
 import { validateCleanerDraft, validateCleanerField } from '../web-links/cleaner/validation';
 import { addCleanerField } from './cleaner-validation';
-import type { TranslationKey } from '../locales';
-
-type Translate = (key: TranslationKey) => string;
+import { group, hint, row, type SettingsItem, type Translate } from './sections';
 
 class RuleModal extends Modal {
   constructor(app: App, private rule: CleanerRule, private t: Translate, private settings: CleanerSettings,
@@ -70,66 +68,86 @@ class RuleModal extends Modal {
   onClose(): void { this.contentEl.empty(); }
 }
 
-export function renderCleanerSettings(app: App, el: HTMLElement, settings: CleanerSettings,
-  t: Translate, save: () => Promise<void>, refresh: () => void): void {
-  let pasteToggle: ToggleComponent;
-  new Setting(el).setName(t('cleanerEnabled')).setDesc(t('cleanerEnabledDesc'))
-    .addToggle(toggle => toggle.setValue(settings.enabled).onChange(async v => {
-      settings.enabled = v; pasteToggle.setDisabled(!v); await save();
-    }));
-  new Setting(el).setName(t('cleanerAutoPaste')).setDesc(t('cleanerAutoPasteDesc'))
-    .addToggle(toggle => {
-      pasteToggle = toggle;
-      toggle.setValue(settings.cleanOnPaste).setDisabled(!settings.enabled).onChange(async v => {
-        settings.cleanOnPaste = v; await save();
-      });
-    });
-  el.createEl('p', { text: t('cleanerManualHint') });
-  new Setting(el).setName(t('cleanerBuiltin')).setHeading();
-  for (const rule of BUILTIN_RULES) {
-    new Setting(el).setName(t(rule.id === 'tracking' ? 'cleanerTracking' : 'cleanerYouTube')).setDesc([rule.domains.join(', '), rule.remove.join(', ')].filter(Boolean).join(' — '))
-      .addToggle(toggle => toggle.setValue(!settings.disabledBuiltinIds.includes(rule.id)).onChange(async v => {
-        settings.disabledBuiltinIds = settings.disabledBuiltinIds.filter(id => id !== rule.id);
-        if (!v) settings.disabledBuiltinIds.push(rule.id);
-        await save();
-      }));
-  }
-  let excluded = settings.excludedDomains.join(', ');
-  let applyExcluded!: ButtonComponent;
-  const excludedSetting = new Setting(el).setName(t('cleanerExcluded')).setDesc(t('cleanerExcludedDesc'));
-  const checkExclusions = () => {
-    const validation = validateCleanerField(excluded, 'domain');
-    showExcludedErrors(validation.issues);
-    applyExcluded.setDisabled(validation.issues.length > 0);
-    return validation;
-  };
-  const showExcludedErrors = addCleanerField(excludedSetting, excluded, t, v => { excluded = v; checkExclusions(); });
-  excludedSetting.addButton(b => {
-    applyExcluded = b;
-    b.setButtonText(t('apply')).onClick(async () => {
-      const { values, issues } = checkExclusions();
-      if (issues.length) return;
-      settings.excludedDomains = values; await save();
-    });
-  });
-  checkExclusions();
-  new Setting(el).setName(t('cleanerCustom')).setHeading();
+export function cleanerSettings(app: App, settings: CleanerSettings,
+  t: Translate, save: () => Promise<void>, refresh: () => void): SettingsItem[] {
+  let disablePaste: (disabled: boolean) => void = () => {};
   const edit = (rule: CleanerRule) => new RuleModal(app, rule, t, settings, async next => {
     settings.customRules = [...settings.customRules.filter(r => r.id !== next.id), next];
     await save(); refresh();
   }).open();
-  for (const rule of settings.customRules) {
-    new Setting(el).setName(rule.domains.join(', ') || t('cleanerAllDomains'))
-      .setDesc([rule.remove.length ? t('cleanerRemove') + ': ' + rule.remove.join(', ') : '', rule.keep?.length ? t('cleanerKeep') + ': ' + rule.keep.join(', ') : ''].filter(Boolean).join(' / '))
-      .addButton(b => b.setButtonText(t('cleanerEdit')).onClick(() => edit(rule)))
-      .addButton(b => b.setButtonText(t('cleanerDelete')).onClick(async () => {
-        settings.customRules = settings.customRules.filter(r => r.id !== rule.id);
-        await save(); refresh();
+  return [
+    row(t('cleanerEnabled'), t('cleanerEnabledDesc'), setting => {
+      setting.addToggle(toggle => toggle.setValue(settings.enabled).onChange(async v => {
+        settings.enabled = v; disablePaste(!v); await save();
       }));
-  }
-  new Setting(el).setDesc(t('cleanerCustomDesc')).addButton(b => b.setButtonText(t('cleanerAdd')).onClick(() => {
-    let n = 1;
-    while (settings.customRules.some(r => r.id === 'custom-' + n)) n++;
-    edit({ id: 'custom-' + n, domains: [], remove: [], keep: [] });
-  }));
+    }),
+    row(t('cleanerAutoPaste'), t('cleanerAutoPasteDesc'), setting => {
+      let mounted: (disabled: boolean) => void;
+      setting.addToggle(toggle => {
+        mounted = disabled => { toggle.setDisabled(disabled); };
+        disablePaste = mounted;
+        toggle.setValue(settings.cleanOnPaste).setDisabled(!settings.enabled).onChange(async v => {
+          settings.cleanOnPaste = v; await save();
+        });
+      });
+      return () => {
+        if (disablePaste === mounted) disablePaste = () => {};
+      };
+    }),
+    hint(t('cleanerManualHint')),
+    group(t('cleanerBuiltin'), BUILTIN_RULES.map(rule =>
+      row(t(rule.id === 'tracking' ? 'cleanerTracking' : 'cleanerYouTube'),
+        [rule.domains.join(', '), rule.remove.join(', ')].filter(Boolean).join(' — '), setting => {
+          setting.addToggle(toggle => toggle.setValue(!settings.disabledBuiltinIds.includes(rule.id)).onChange(async v => {
+            settings.disabledBuiltinIds = settings.disabledBuiltinIds.filter(id => id !== rule.id);
+            if (!v) settings.disabledBuiltinIds.push(rule.id);
+            await save();
+          }));
+        }))),
+    row(t('cleanerExcluded'), t('cleanerExcludedDesc'), setting => {
+      // Draft and validation state belong to this mounted row, not to the
+      // search index or a previously mounted settings page.
+      let excluded = settings.excludedDomains.join(', ');
+      let applyExcluded!: ButtonComponent;
+      const checkExclusions = () => {
+        const validation = validateCleanerField(excluded, 'domain');
+        showExcludedErrors(validation.issues);
+        applyExcluded.setDisabled(validation.issues.length > 0);
+        return validation;
+      };
+      const showExcludedErrors = addCleanerField(setting, excluded, t, v => { excluded = v; checkExclusions(); });
+      setting.addButton(b => {
+        applyExcluded = b;
+        b.setButtonText(t('apply')).onClick(async () => {
+          const { values, issues } = checkExclusions();
+          if (issues.length) return;
+          settings.excludedDomains = values; await save();
+        });
+      });
+      checkExclusions();
+    }),
+    group(t('cleanerCustom'), [
+      ...settings.customRules.map(rule => ({
+        ...row(rule.domains.join(', ') || t('cleanerAllDomains'),
+          [rule.remove.length ? t('cleanerRemove') + ': ' + rule.remove.join(', ') : '',
+            rule.keep?.length ? t('cleanerKeep') + ': ' + rule.keep.join(', ') : ''].filter(Boolean).join(' / '),
+          setting => {
+            setting.addButton(b => b.setButtonText(t('cleanerEdit')).onClick(() => edit(rule)))
+              .addButton(b => b.setButtonText(t('cleanerDelete')).onClick(async () => {
+                settings.customRules = settings.customRules.filter(r => r.id !== rule.id);
+                await save(); refresh();
+              }));
+          }),
+        // User-entered domains/parameters need not be global search terms.
+        searchable: false
+      })),
+      row(t('cleanerAdd'), t('cleanerCustomDesc'), setting => {
+        setting.addButton(b => b.setButtonText(t('cleanerAdd')).onClick(() => {
+          let n = 1;
+          while (settings.customRules.some(r => r.id === 'custom-' + n)) n++;
+          edit({ id: 'custom-' + n, domains: [], remove: [], keep: [] });
+        }));
+      })
+    ])
+  ];
 }
